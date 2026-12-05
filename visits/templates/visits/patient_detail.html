@@ -1,0 +1,19 @@
+{% extends "visits/base.html" %}
+{% block content %}
+<h2>Patient {{ patient.code }}</h2>
+<table>
+  <tr><th>When</th><th>Reason</th><th>Temp °C</th><th>BP</th></tr>
+  {% for v in visits %}
+  <tr>
+    <td>{{ v.visited_at|date:"Y-m-d H:i" }}</td>
+    <td>{{ v.reason }}</td>
+    <td>{{ v.temperature_c|default:"-" }}</td>
+    <td>{% if v.systolic %}{{ v.systolic }}/{{ v.diastolic|default:"?" }}{% else %}-{% endif %}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="4">No visits yet.</td></tr>
+  {% endfor %}
+</table>
+<h3>Log a visit</h3>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Save</button></form>
+{% endblock %}

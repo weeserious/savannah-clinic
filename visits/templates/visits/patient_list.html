@@ -1,0 +1,18 @@
+{% extends "visits/base.html" %}
+{% block content %}
+<h2>Patients</h2>
+<table>
+  <tr><th>Code</th><th>Sex</th><th>Born</th></tr>
+  {% for p in patients %}
+  <tr>
+    <td><a href="{% url 'patient_detail' p.pk %}">{{ p.code }}</a></td>
+    <td>{{ p.get_sex_display }}</td>
+    <td>{{ p.year_of_birth }}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="3">No patients yet.</td></tr>
+  {% endfor %}
+</table>
+<h3>Add patient</h3>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Add</button></form>
+{% endblock %}

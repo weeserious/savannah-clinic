@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clinic visit register</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { border-bottom: 1px solid #ccc; padding: .4rem; text-align: left; }
+    .errorlist { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1><a href="{% url 'patient_list' %}">Clinic visit register</a></h1>
+  <p><em>Demo system. Synthetic data only.</em></p>
+  {% block content %}{% endblock %}
+</body>
+</html>
