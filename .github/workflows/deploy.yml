@@ -46,20 +46,6 @@ jobs:
       - name: Package release
         run: git archive --format=tar.gz -o release.tar.gz HEAD
 
-      - name: Debug OIDC claims (remove once the role assumes correctly)
-        run: |
-          python3 - <<'PY'
-          import os, json, base64, urllib.request
-          req = urllib.request.Request(
-              os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=sts.amazonaws.com",
-              headers={"Authorization": "bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
-          tok = json.load(urllib.request.urlopen(req))["value"]
-          p = tok.split(".")[1]
-          p += "=" * (-len(p) % 4)
-          claims = json.loads(base64.urlsafe_b64decode(p))
-          print({k: claims.get(k) for k in ("sub", "aud", "repository", "ref", "event_name")})
-          PY
-
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
