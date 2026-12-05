@@ -1,0 +1,40 @@
+variable "region" {
+  type    = string
+  default = "af-south-1"
+}
+
+variable "availability_zone" {
+  type    = string
+  default = "af-south-1a"
+}
+
+variable "instance_type" {
+  type        = string
+  default     = "t3.small"
+  description = "2 GB RAM. Check your plan allows it; the Free plan limits instance types."
+}
+
+variable "name_prefix" {
+  type    = string
+  default = "sav"
+}
+
+variable "github_repo" {
+  type        = string
+  default     = "weeserious/savannah-clinic"
+  description = "owner/repo allowed to deploy from GitHub Actions"
+}
+
+variable "ssh_cidr" {
+  type        = string
+  description = "Your public IPv4 as a /32, for example 203.0.113.7/32. No default on purpose."
+  validation {
+    condition     = var.ssh_cidr != "0.0.0.0/0"
+    error_message = "SSH must not be open to the whole internet."
+  }
+}
+
+variable "ssh_public_key" {
+  type        = string
+  description = "Contents of your .pub key file (public, not secret)."
+}
