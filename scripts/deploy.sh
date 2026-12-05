@@ -9,8 +9,14 @@ cd /opt/app/current
 
 docker compose --env-file /opt/app/.env up -d --build
 
-# The monitoring stack arrives in Task 7; start it only if it exists in this release.
+# Monitoring joins the app's network, so it starts after the app stack.
 if [ -f monitoring/docker-compose.yml ]; then
+  # Placeholder so Alertmanager can load; replace it with a real receiver URL on the VM.
+  install -d -m 0700 /opt/app/secrets
+  if [ ! -f /opt/app/secrets/alert_webhook ]; then
+    echo "https://example.invalid/replace-me" > /opt/app/secrets/alert_webhook
+    chmod 644 /opt/app/secrets/alert_webhook
+  fi
   docker compose -f monitoring/docker-compose.yml --env-file /opt/app/.env up -d
 fi
 

@@ -1,0 +1,52 @@
+groups:
+  - name: app
+    rules:
+      - alert: AppDown
+        expr: probe_success{job="blackbox-app"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "/health is failing (app or database down)"
+          runbook: "docs/incident-response.md#appdown"
+
+      - alert: AppSlow
+        expr: probe_duration_seconds{job="blackbox-app"} > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "/health has taken longer than 1s for 5 minutes"
+          runbook: "docs/incident-response.md#appslow"
+
+  - name: host
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Scrape target {{ $labels.job }} is down"
+          runbook: "docs/incident-response.md#targetdown"
+
+      - alert: HighCPU
+        expr: 100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU above 85% for 10 minutes"
+          runbook: "docs/incident-response.md#highcpu"
+
+      - alert: LowMemory
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Less than 10% memory available"
+          runbook: "docs/incident-response.md#lowmemory"
+
+      - alert: DiskFilling
+        expr: node_filesystem_avail_bytes{fstype=~"ext4|xfs"} / node_filesystem_size_bytes{fstype=~"ext4|xfs"} < 0.15
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Less than 15% disk free on {{ $labels.mountpoint }}"
+          runbook: "docs/incident-response.md#diskfilling"
