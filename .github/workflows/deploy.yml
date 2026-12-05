@@ -1,0 +1,95 @@
+name: ci-cd
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  id-token: write # lets the deploy job request a short-lived OIDC token for AWS
+
+env:
+  AWS_REGION: af-south-1
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Django checks and tests
+        env:
+          DJANGO_DEBUG: "1" # CI uses the dev key and SQLite; production values never reach CI
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py test
+
+      - name: Docker image builds
+        run: docker build -t savannah-clinic:ci .
+
+  deploy:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package release
+        run: git archive --format=tar.gz -o release.tar.gz HEAD
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload release to S3
+        run: aws s3 cp release.tar.gz "s3://${{ vars.ARTIFACT_BUCKET }}/releases/${{ github.sha }}.tar.gz"
+
+      - name: Deploy through Systems Manager
+        env:
+          SHA: ${{ github.sha }}
+          BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+          INSTANCE_ID: ${{ vars.INSTANCE_ID }}
+        run: |
+          # The VM pulls the release itself; no inbound port is opened for CI.
+          PARAMS=$(jq -nc --arg sha "$SHA" --arg bucket "$BUCKET" '{commands: [
+            "set -e",
+            "export PATH=$PATH:/snap/bin",
+            "mkdir -p /opt/app/releases/\($sha)",
+            "aws s3 cp s3://\($bucket)/releases/\($sha).tar.gz /tmp/release.tar.gz",
+            "tar -xzf /tmp/release.tar.gz -C /opt/app/releases/\($sha)",
+            "bash /opt/app/releases/\($sha)/scripts/deploy.sh \($sha)"
+          ]}')
+
+          CMD_ID=$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --comment "deploy $SHA" \
+            --parameters "$PARAMS" \
+            --query Command.CommandId --output text)
+          echo "SSM command: $CMD_ID"
+
+          # Poll up to 15 minutes (the image build on the VM can be slow).
+          STATUS=Pending
+          for i in $(seq 1 90); do
+            STATUS=$(aws ssm get-command-invocation --command-id "$CMD_ID" \
+              --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || echo Pending)
+            case "$STATUS" in Success|Failed|Cancelled|TimedOut) break ;; esac
+            sleep 10
+          done
+
+          echo "Final status: $STATUS"
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
+            --query StandardOutputContent --output text
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
+            --query StandardErrorContent --output text
+          [ "$STATUS" = "Success" ]
