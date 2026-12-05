@@ -38,3 +38,15 @@ variable "ssh_public_key" {
   type        = string
   description = "Contents of your .pub key file (public, not secret)."
 }
+
+variable "github_owner_id" {
+  type        = string
+  default     = "111310003"
+  description = "Numeric GitHub account ID, from the OIDC token's sub claim"
+}
+
+variable "github_repo_id" {
+  type        = string
+  default     = "1484814560"
+  description = "Numeric GitHub repository ID, from the OIDC token's sub claim"
+}
