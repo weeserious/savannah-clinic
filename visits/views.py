@@ -1,21 +1,56 @@
+from datetime import timedelta
+
 from django.db import connection
+from django.db.models import Count, Max, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from .forms import PatientForm, VisitForm
-from .models import Patient
+from .models import FEVER_C, HIGH_DIASTOLIC, HIGH_SYSTOLIC, Patient, Visit
+
+# Same rule as Visit.needs_attention, expressed as a database filter.
+ATTENTION = (
+    Q(temperature_c__gte=FEVER_C)
+    | Q(systolic__gte=HIGH_SYSTOLIC)
+    | Q(diastolic__gte=HIGH_DIASTOLIC)
+)
+
+
+def dashboard(request):
+    week_ago = timezone.now() - timedelta(days=7)
+    attention = Visit.objects.filter(ATTENTION, visited_at__gte=week_ago)
+    context = {
+        "patient_count": Patient.objects.count(),
+        "visits_today": Visit.objects.filter(visited_at__date=timezone.localdate()).count(),
+        "attention_count": attention.count(),
+        "attention_visits": attention.select_related("patient")[:5],
+        "recent_visits": Visit.objects.select_related("patient")[:8],
+    }
+    return render(request, "visits/dashboard.html", context)
 
 
 def patient_list(request):
     if request.method == "POST":
         form = PatientForm(request.POST)
         if form.is_valid():
-            form.save()
-            return redirect("patient_list")
+            patient = form.save()
+            return redirect("patient_detail", pk=patient.pk)
     else:
         form = PatientForm()
-    patients = Patient.objects.order_by("code")
-    return render(request, "visits/patient_list.html", {"patients": patients, "form": form})
+
+    query = request.GET.get("q", "").strip()
+    patients = Patient.objects.annotate(
+        visit_count=Count("visits"), last_visit=Max("visits__visited_at")
+    ).order_by("code")
+    if query:
+        patients = patients.filter(code__icontains=query)
+
+    return render(
+        request,
+        "visits/patient_list.html",
+        {"patients": patients, "form": form, "query": query},
+    )
 
 
 def patient_detail(request, pk):
@@ -37,7 +72,8 @@ def patient_detail(request, pk):
 
 
 def health(request):
-   
+    # Checks the database, not just that Python is running.
+    # 503 tells the monitoring probe the app is unhealthy.
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")

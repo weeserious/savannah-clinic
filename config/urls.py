@@ -2,6 +2,6 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 urlpatterns = [
-    path("", RedirectView.as_view(pattern_name="patient_list")),
+    path("", RedirectView.as_view(pattern_name="dashboard")),
     path("", include("visits.urls")),
 ]

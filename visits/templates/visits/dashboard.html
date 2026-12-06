@@ -1,0 +1,51 @@
+{% extends "visits/base.html" %}
+{% block title %}Dashboard - Clinic Register{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+
+<div class="stats">
+  <div class="stat"><b>{{ patient_count }}</b><span>Registered patients</span></div>
+  <div class="stat"><b>{{ visits_today }}</b><span>Visits today</span></div>
+  <div class="stat {% if attention_count %}alert{% endif %}"><b>{{ attention_count }}</b><span>Visits needing attention (7 days)</span></div>
+</div>
+
+<div class="card">
+  <h2>Needs attention</h2>
+  {% if attention_visits %}
+  <div class="table-wrap"><table>
+    <tr><th>Patient</th><th>When</th><th>Reason</th><th>Flags</th></tr>
+    {% for v in attention_visits %}
+    <tr>
+      <td><a href="{% url 'patient_detail' v.patient.pk %}">{{ v.patient.code }}</a></td>
+      <td>{{ v.visited_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ v.reason }}</td>
+      <td>
+        {% if v.has_fever %}<span class="badge">Fever {{ v.temperature_c }}°C</span>{% endif %}
+        {% if v.has_high_bp %}<span class="badge">High BP {{ v.systolic|default:"?" }}/{{ v.diastolic|default:"?" }}</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="muted">Nothing flagged in the last 7 days.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Recent visits</h2>
+  {% if recent_visits %}
+  <div class="table-wrap"><table>
+    <tr><th>Patient</th><th>When</th><th>Reason</th></tr>
+    {% for v in recent_visits %}
+    <tr>
+      <td><a href="{% url 'patient_detail' v.patient.pk %}">{{ v.patient.code }}</a></td>
+      <td>{{ v.visited_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ v.reason }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="muted">No visits logged yet. <a href="{% url 'patient_list' %}">Register a patient</a> to get started.</p>
+  {% endif %}
+</div>
+{% endblock %}

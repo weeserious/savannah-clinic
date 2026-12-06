@@ -1,19 +1,46 @@
 {% extends "visits/base.html" %}
+{% block title %}{{ patient.code }} - Clinic Register{% endblock %}
 {% block content %}
-<h2>Patient {{ patient.code }}</h2>
-<table>
-  <tr><th>When</th><th>Reason</th><th>Temp °C</th><th>BP</th></tr>
-  {% for v in visits %}
-  <tr>
-    <td>{{ v.visited_at|date:"Y-m-d H:i" }}</td>
-    <td>{{ v.reason }}</td>
-    <td>{{ v.temperature_c|default:"-" }}</td>
-    <td>{% if v.systolic %}{{ v.systolic }}/{{ v.diastolic|default:"?" }}{% else %}-{% endif %}</td>
-  </tr>
-  {% empty %}
-  <tr><td colspan="4">No visits yet.</td></tr>
-  {% endfor %}
-</table>
-<h3>Log a visit</h3>
-<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Save</button></form>
+<p><a href="{% url 'patient_list' %}">&larr; All patients</a></p>
+<h1>Patient {{ patient.code }}</h1>
+
+<div class="card">
+  <p>{{ patient.get_sex_display }} &middot; born {{ patient.year_of_birth }} (about {{ patient.age }} years) &middot; {{ visits|length }} visit{{ visits|length|pluralize }}</p>
+</div>
+
+<div class="card">
+  <h2>Visit history</h2>
+  <div class="table-wrap"><table>
+    <tr><th>When</th><th>Reason</th><th>Temp</th><th>BP</th><th>Flags</th></tr>
+    {% for v in visits %}
+    <tr>
+      <td>{{ v.visited_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ v.reason }}</td>
+      <td>{% if v.temperature_c %}{{ v.temperature_c }}°C{% else %}-{% endif %}</td>
+      <td>{% if v.systolic %}{{ v.systolic }}/{{ v.diastolic|default:"?" }}{% else %}-{% endif %}</td>
+      <td>
+        {% if v.has_fever %}<span class="badge">Fever</span>{% endif %}
+        {% if v.has_high_bp %}<span class="badge">High BP</span>{% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" class="muted">No visits yet.</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+
+<div class="card">
+  <h2>Log a visit</h2>
+  <form method="post">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="field">
+      {{ field.label_tag }}
+      {{ field }}
+      {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit">Save visit</button>
+  </form>
+</div>
 {% endblock %}

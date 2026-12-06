@@ -3,17 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Clinic visit register</title>
+  <title>{% block title %}Clinic Register{% endblock %}</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+    :root { --brand: #0f766e; --brand-dark: #115e59; --bg: #f5f7f8; --card: #fff;
+            --text: #1f2933; --muted: #6b7785; --line: #e2e8ec; --warn: #b45309; --warn-bg: #fef3c7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+           background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { background: var(--brand); color: #fff; }
+    .bar { max-width: 56rem; margin: 0 auto; padding: .9rem 1rem; display: flex;
+           align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+    .brand { font-weight: 700; font-size: 1.15rem; color: #fff; text-decoration: none; }
+    nav a { color: #d6f1ee; text-decoration: none; margin-left: 1rem; }
+    nav a:hover { color: #fff; text-decoration: underline; }
+    main { max-width: 56rem; margin: 1.5rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+    h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: .6rem;
+            padding: 1rem 1.1rem; margin-bottom: 1.1rem; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; margin-bottom: 1.1rem; }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: .9rem 1rem; }
+    .stat b { display: block; font-size: 1.8rem; color: var(--brand-dark); }
+    .stat span { color: var(--muted); font-size: .9rem; }
+    .stat.alert b { color: var(--warn); }
     table { border-collapse: collapse; width: 100%; }
-    td, th { border-bottom: 1px solid #ccc; padding: .4rem; text-align: left; }
-    .errorlist { color: #b00020; }
+    th, td { text-align: left; padding: .5rem .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: .85rem; }
+    .table-wrap { overflow-x: auto; }
+    a { color: var(--brand-dark); }
+    .muted { color: var(--muted); }
+    .badge { display: inline-block; background: var(--warn-bg); color: var(--warn);
+             border-radius: 999px; padding: .05rem .55rem; font-size: .78rem; font-weight: 600; margin-right: .25rem; }
+    .field { margin-bottom: .8rem; }
+    label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
+    input, select { width: 100%; padding: .5rem .6rem; border: 1px solid #c5ced6; border-radius: .4rem; font: inherit; background: #fff; }
+    button, .btn { background: var(--brand); color: #fff; border: 0; border-radius: .4rem; padding: .55rem 1rem;
+                   font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
+    button:hover, .btn:hover { background: var(--brand-dark); }
+    .search { display: flex; gap: .5rem; margin-bottom: 1rem; }
+    .search input { flex: 1; }
+    .error { color: #b00020; font-size: .85rem; margin-top: .2rem; }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+    footer { max-width: 56rem; margin: 2rem auto; padding: 0 1rem; color: var(--muted); font-size: .85rem; }
   </style>
 </head>
 <body>
-  <h1><a href="{% url 'patient_list' %}">Clinic visit register</a></h1>
-  <p><em>Demo system. Synthetic data only.</em></p>
-  {% block content %}{% endblock %}
+  <header>
+    <div class="bar">
+      {# Change the clinic name here, in one place. #}
+      <a class="brand" href="{% url 'dashboard' %}">+ Community Clinic Register</a>
+      <nav>
+        <a href="{% url 'dashboard' %}">Dashboard</a>
+        <a href="{% url 'patient_list' %}">Patients</a>
+      </nav>
+    </div>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+  <footer>Demo system. Synthetic data only. Flags are simple screening thresholds, not clinical advice.</footer>
 </body>
 </html>

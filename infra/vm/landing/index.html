@@ -3,19 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Savannah Clinic Register</title>
+  <title>Community Clinic Register</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 4rem auto; padding: 0 1rem; line-height: 1.5; }
-    a { color: #5a2d82; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f7f8; color: #1f2933; line-height: 1.5; }
+    header { background: #0f766e; color: #fff; padding: 2.5rem 1rem; text-align: center; }
+    header h1 { margin: 0 0 .4rem; }
+    main { max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
+    a.btn { display: inline-block; background: #0f766e; color: #fff; padding: .7rem 1.2rem;
+            border-radius: .4rem; text-decoration: none; font-weight: 600; margin-right: .5rem; }
+    a.link { color: #115e59; }
+    .note { color: #6b7785; font-size: .9rem; margin-top: 1.5rem; }
   </style>
 </head>
 <body>
-  <h1>Savannah Clinic Register</h1>
-  <p>A Django and Postgres demo, containerised with Docker and served by Nginx on an AWS EC2 instance in Cape Town.</p>
-  <p><em>Demo system. Synthetic data only.</em></p>
-  <ul>
-    <li><a href="/patients/">Open the register</a></li>
-    <li><a href="/health">Health check</a></li>
-  </ul>
+  <header>
+    <h1>+ Community Clinic Register</h1>
+    <div>Patient visit records, simple and fast</div>
+  </header>
+  <main>
+    <p>Register patients, log visits and spot readings that need attention.</p>
+    <p><a class="btn" href="/dashboard/">Open the register</a> <a class="link" href="/health">System status</a></p>
+    <p class="note">Demo system. Synthetic data only.</p>
+  </main>
 </body>
 </html>

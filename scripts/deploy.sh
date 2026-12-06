@@ -9,9 +9,14 @@ cd /opt/app/current
 
 docker compose --env-file /opt/app/.env up -d --build
 
+# Keep Nginx's static landing page in step with the repo. (Cloud-init only
+# installs it on first boot, so later changes would otherwise never arrive.)
+install -m 0644 infra/vm/landing/index.html /var/www/landing/index.html
+
 # Monitoring joins the app's network, so it starts after the app stack.
 if [ -f monitoring/docker-compose.yml ]; then
-  # Placeholder so Alertmanager can load; replace it with a real receiver URL on the VM.
+  # 0711: the Alertmanager container runs as a different user and must be able
+  # to traverse this folder to read the webhook URL file.
   install -d -m 0711 /opt/app/secrets
   if [ ! -f /opt/app/secrets/alert_webhook ]; then
     echo "https://example.invalid/replace-me" > /opt/app/secrets/alert_webhook

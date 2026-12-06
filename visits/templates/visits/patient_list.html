@@ -1,18 +1,43 @@
 {% extends "visits/base.html" %}
+{% block title %}Patients - Clinic Register{% endblock %}
 {% block content %}
-<h2>Patients</h2>
-<table>
-  <tr><th>Code</th><th>Sex</th><th>Born</th></tr>
-  {% for p in patients %}
-  <tr>
-    <td><a href="{% url 'patient_detail' p.pk %}">{{ p.code }}</a></td>
-    <td>{{ p.get_sex_display }}</td>
-    <td>{{ p.year_of_birth }}</td>
-  </tr>
-  {% empty %}
-  <tr><td colspan="3">No patients yet.</td></tr>
-  {% endfor %}
-</table>
-<h3>Add patient</h3>
-<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Add</button></form>
+<h1>Patients</h1>
+
+<form class="search" method="get">
+  <input type="search" name="q" value="{{ query }}" placeholder="Search by patient code">
+  <button type="submit">Search</button>
+</form>
+
+<div class="card">
+  <div class="table-wrap"><table>
+    <tr><th>Code</th><th>Sex</th><th>Age</th><th>Visits</th><th>Last visit</th></tr>
+    {% for p in patients %}
+    <tr>
+      <td><a href="{% url 'patient_detail' p.pk %}">{{ p.code }}</a></td>
+      <td>{{ p.get_sex_display }}</td>
+      <td>{{ p.age }}</td>
+      <td>{{ p.visit_count }}</td>
+      <td>{% if p.last_visit %}{{ p.last_visit|date:"Y-m-d" }}{% else %}<span class="muted">none</span>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" class="muted">{% if query %}No patients match "{{ query }}".{% else %}No patients yet.{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+
+<div class="card">
+  <h2>Register a patient</h2>
+  <form method="post">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="field">
+      {{ field.label_tag }}
+      {{ field }}
+      {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit">Register patient</button>
+  </form>
+  <p class="muted">Use made-up codes only. No names, phone numbers or ID numbers.</p>
+</div>
 {% endblock %}
