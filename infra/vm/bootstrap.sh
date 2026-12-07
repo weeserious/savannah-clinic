@@ -16,7 +16,9 @@ if [ ! -f /swapfile ]; then
 fi
 
 install -d -m 0755 /opt/app/releases
-install -d -m 0700 /opt/app/secrets
+# 0711: the Alertmanager container runs as a different user and must be able
+# to traverse this folder to read the webhook URL file (same as scripts/deploy.sh).
+install -d -m 0711 /opt/app/secrets
 
 # Nginx: serve the landing page, proxy everything else to the app container.
 ln -sf /etc/nginx/sites-available/app /etc/nginx/sites-enabled/app
@@ -36,8 +38,9 @@ if [ ! -f /opt/app/.env ]; then
   } > /opt/app/.env
 fi
 
-# Placeholder so Alertmanager can load later; replace with a real webhook.
-if [ ! -f /opt/app/secrets/slack_webhook ]; then
-  echo "https://hooks.slack.com/services/REPLACE_ME" > /opt/app/secrets/slack_webhook
-  chmod 600 /opt/app/secrets/slack_webhook
+# Placeholder so Alertmanager can load later; replace with a real webhook URL.
+# monitoring/alertmanager.yml reads this exact file name.
+if [ ! -f /opt/app/secrets/alert_webhook ]; then
+  echo "https://example.invalid/replace-me" > /opt/app/secrets/alert_webhook
+  chmod 644 /opt/app/secrets/alert_webhook
 fi

@@ -1,0 +1,72 @@
+# Community Clinic System
+
+A web app for registering patients at a community clinic and keeping a record of their visits.
+
+**Live:** http://13.247.132.41/
+
+## Features
+
+- **Patient onboarding:** register new patients with the clinic.
+
+  ![Homepage](docs/assets/clinic-home.png)
+
+- **Dashboard:** recent activity across the clinic at a glance.
+
+  ![Dashboard](docs/assets/clinic-dashboard.png)
+
+- **Patient search and visit history:** find a patient and see every visit recorded for them.
+
+  ![Patient search](docs/assets/patient-list.png)
+
+- **Health endpoint:** `/health` checks the database and is used by the deploy script and by monitoring.
+
+## Tech stack
+
+1. Django 5.2 and Django templates
+2. PostgreSQL 16
+3. Docker and Docker Compose
+4. AWS: EC2 (Ubuntu 24.04, `af-south-1`) and S3
+5. Nginx (reverse proxy and landing page)
+6. Terraform
+7. GitHub Actions (OIDC to AWS, deploys via Systems Manager)
+8. Prometheus, Alertmanager, Grafana, Node Exporter and Blackbox Exporter for monitoring
+
+## Running locally
+
+```bash
+cp .env.example .env        # set DJANGO_SECRET_KEY and DB_PASSWORD
+docker compose up -d --build
+curl http://127.0.0.1:8000/health
+```
+
+Run the tests with `DJANGO_DEBUG=1 python manage.py test`.
+
+## How a change reaches production
+
+1. **Push to `main`.** GitHub Actions validates the change: `manage.py check`, a check for missing migrations, the unit tests and a Docker image build. Pull requests run the same checks but do not deploy.
+2. **Upload.** Once every check is green, GitHub authenticates to AWS with a short-lived OIDC token (no stored access keys) and uploads the release to a private S3 bucket.
+3. **Deploy.** AWS Systems Manager tells the VM to download that release and run [scripts/deploy.sh](scripts/deploy.sh), which rebuilds the containers and waits for `/health`.
+4. **Report.** The workflow passes or fails depending on the deploy script's result, so a deploy that doesn't come up healthy shows as a red pipeline.
+
+![Successful pipeline](docs/assets/pipeline-success.png)
+
+## Monitoring
+
+Prometheus probes `/health` and watches the host. Alerts go through Alertmanager to a webhook, and Grafana has an overview dashboard. None of these are exposed publicly; reach them through an SSH tunnel (see the [runbook](docs/incident-response.md#quick-reference)).
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `config/`, `visits/` | Django project and the clinic app |
+| `Dockerfile`, `docker-compose.yml` | App and database containers |
+| `infra/terraform/` | AWS infrastructure (network, VM, S3, IAM, GitHub OIDC) |
+| `infra/vm/` | Cloud-init, first-boot bootstrap, Nginx config, landing page |
+| `scripts/deploy.sh` | Deploy script run on the VM |
+| `monitoring/` | Prometheus, Alertmanager, Grafana and exporters |
+| `.github/workflows/deploy.yml` | CI/CD pipeline |
+
+## Further documentation
+
+- Task notes and AI reflection: [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)
+- Incident response runbook and test incident: [docs/incident-response.md](docs/incident-response.md)
