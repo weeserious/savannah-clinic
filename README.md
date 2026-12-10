@@ -2,7 +2,7 @@
 
 A web app for registering patients at a community clinic and keeping a record of their visits.
 
-**Live:** http://13.247.132.41/
+**Live:** https://13-247-132-41.sslip.io/ (typing the bare IP, http://13.247.132.41/, redirects there)
 
 ## Features
 
@@ -68,6 +68,17 @@ Run the tests with `DJANGO_DEBUG=1 python manage.py test`.
 4. **Report.** The workflow passes or fails depending on the deploy script's result, so a deploy that doesn't come up healthy shows as a red pipeline.
 
 ![Successful pipeline](docs/assets/pipeline-success.png)
+
+## HTTPS
+
+The site is served over HTTPS with a free Let's Encrypt certificate for `13-247-132-41.sslip.io`. [sslip.io](https://sslip.io) is a public DNS service that resolves that name to the Elastic IP, so no domain or DNS setup is needed.
+
+- Every deploy runs [scripts/setup-https.sh](scripts/setup-https.sh). The first time, it installs certbot and gets the certificate. After that it only re-installs the Nginx config. Certbot's systemd timer renews the certificate automatically and reloads Nginx.
+- Plain HTTP (including the bare IP) redirects to HTTPS. Port 80 stays open for those redirects and for certificate renewals.
+- Session and CSRF cookies are sent over HTTPS only (`DJANGO_HTTPS=1`, set by the script).
+- Login attempts are rate-limited in Nginx to 10 a minute per IP address. Anything above that gets `429 Too Many Requests`.
+- **If anything fails** (no certificate, port 443 closed), the script falls back to plain HTTP and prints a `WARNING` in the deploy log, so the site stays up.
+- **Own domain later:** point its A record at the Elastic IP and change `HTTPS_DOMAIN` in [scripts/deploy.sh](scripts/deploy.sh).
 
 ## Monitoring
 

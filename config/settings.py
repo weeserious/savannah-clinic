@@ -150,6 +150,17 @@ LOGOUT_REDIRECT_URL = "login"
 SESSION_COOKIE_AGE = 8 * 60 * 60
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
+# HTTPS is handled by Nginx. It tells Django the original scheme in
+# X-Forwarded-Proto (always overwriting whatever the client sent), and the app
+# port is bound to loopback, so only Nginx can reach it from outside.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Set to 1 by scripts/setup-https.sh once HTTPS works. Leave 0 for local
+# development over plain HTTP, or the browser won't send the cookies back.
+HTTPS_ENABLED = os.environ.get("DJANGO_HTTPS", "0") == "1"
+SESSION_COOKIE_SECURE = HTTPS_ENABLED
+CSRF_COOKIE_SECURE = HTTPS_ENABLED
+
 # Public demo account. When both are set, `manage.py ensure_demo_user` (run at
 # container start) creates or resets this account, and the login page shows the
 # credentials so visitors can try the app. Leave either empty to turn it off.

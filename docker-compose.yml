@@ -13,6 +13,8 @@ services:
       DB_NAME: ${DB_NAME:-clinic}
       DB_USER: ${DB_USER:-clinic}
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      # 1 = site is served over HTTPS (set by scripts/setup-https.sh): cookies become HTTPS-only.
+      DJANGO_HTTPS: ${DJANGO_HTTPS:-0}
       # Public demo login, shown on the login page and the landing page.
       # Set DEMO_USERNAME= (empty) in .env to turn the demo account off.
       # If you change these, update infra/vm/landing/index.html to match.

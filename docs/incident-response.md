@@ -1,6 +1,6 @@
 # Incident response
 
-Runbook for the Savannah Clinic production VM (AWS EC2, `af-south-1`, public IP `13.247.132.41`).
+Runbook for the Savannah Clinic production VM (AWS EC2, `af-south-1`, public IP `13.247.132.41`, site at `https://13-247-132-41.sslip.io`).
 Each alert in [monitoring/alerts.yml](../monitoring/alerts.yml) links to its section here through the `runbook` annotation.
 
 ## Quick reference
@@ -26,7 +26,8 @@ If SSH times out, your public IP has probably changed. Check it with `curl -4 if
 | Alert webhook URL | `/opt/app/secrets/alert_webhook` |
 | App stack | Compose project `savannah-app`: containers `savannah-app-app-1`, `savannah-app-db-1` |
 | Monitoring stack | Compose project `savannah-monitoring` |
-| Nginx | Port 80; `/` is the static landing page and everything else is proxied to `127.0.0.1:8000` |
+| Nginx | Port 443 (HTTPS) serves the site: `/` is the static landing page and everything else is proxied to `127.0.0.1:8000`. Port 80 redirects to HTTPS and answers Let's Encrypt renewals. Config: `/etc/nginx/sites-available/app` |
+| TLS certificate | `/etc/letsencrypt/live/13-247-132-41.sslip.io/`, renewed by `certbot.timer` |
 
 **Common commands**
 
@@ -35,7 +36,8 @@ sudo docker ps -a
 sudo docker logs --tail 100 savannah-app-app-1        
 sudo docker logs --tail 100 savannah-app-db-1         
 curl -s http://127.0.0.1:8000/health                   
-curl -s -o /dev/null -w "%{http_code}\n" http://13.247.132.41/health  
+curl -s -o /dev/null -w "%{http_code}\n" https://13-247-132-41.sslip.io/health  
+sudo certbot certificates                             # HTTPS certificate and its expiry date
 cd /opt/app/current && sudo docker compose --env-file /opt/app/.env up -d   
 sudo systemctl status nginx
 ```
@@ -69,7 +71,7 @@ Prometheus scrapes and evaluates every 15 s, and the probe times out after 5 s.
 
 - **What the alert means:** the blackbox exporter cannot get a 2xx from `/health`. That endpoint runs `SELECT 1` against PostgreSQL. A failure therefore means the app container is down, gunicorn is stuck, or the **database** is unreachable (the app returns 503 `db_unavailable`). Users are almost certainly affected.
 - **How I confirm it is real:**
-  1. From outside, run `curl -s -o /dev/null -w "%{http_code}\n" http://13.247.132.41/health`. A `502` means Nginx is up but the app is not. A `503` means the app is up but the DB is not. A timeout means the VM or Nginx is down.
+  1. From outside, run `curl -s -o /dev/null -w "%{http_code}\n" https://13-247-132-41.sslip.io/health`. A `502` means Nginx is up but the app is not. A `503` means the app is up but the DB is not. A timeout means the VM or Nginx is down. A certificate error means the HTTPS certificate expired or failed to renew: run `sudo certbot renew` on the VM and check `sudo systemctl status certbot.timer`.
   2. On the VM, run `curl -s http://127.0.0.1:8000/health` and `sudo docker ps -a`.
   3. If the app answers but the probe fails, check that the `blackbox` container is running and can reach `app:8000` on the `appnet` network. That would make this a monitoring fault, not an outage.
 - **First actions and commands:**

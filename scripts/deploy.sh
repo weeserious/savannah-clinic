@@ -4,14 +4,22 @@
 set -euo pipefail
 SHA="$1"
 
+# Public hostname for HTTPS. sslip.io resolves it to the Elastic IP, no DNS setup
+# needed. To move to your own domain, point its A record at the IP and change this.
+HTTPS_DOMAIN="13-247-132-41.sslip.io"
+
 ln -sfn "/opt/app/releases/$SHA" /opt/app/current
 cd /opt/app/current
-
-docker compose --env-file /opt/app/.env up -d --build
 
 # Keep Nginx's static landing page in step with the repo. (Cloud-init only
 # installs it on first boot, so later changes would otherwise never arrive.)
 install -m 0644 infra/vm/landing/index.html /var/www/landing/index.html
+
+# HTTPS before the app starts, because it updates /opt/app/.env (allowed hosts,
+# secure cookies) and the app reads that at start. Falls back to HTTP on failure.
+bash scripts/setup-https.sh "$HTTPS_DOMAIN"
+
+docker compose --env-file /opt/app/.env up -d --build
 
 # Monitoring joins the app's network, so it starts after the app stack.
 if [ -f monitoring/docker-compose.yml ]; then
@@ -25,7 +33,7 @@ if [ -f monitoring/docker-compose.yml ]; then
   docker compose -f monitoring/docker-compose.yml --env-file /opt/app/.env up -d
 fi
 
-for i in $(seq 1 30); do
+for _ in $(seq 1 30); do
   if curl -fsS http://127.0.0.1:8000/health; then
     echo
     echo "deploy ok: $SHA"

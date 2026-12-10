@@ -246,3 +246,12 @@ class DemoAccountTests(TestCase):
         password = re.search(r"DEMO_PASSWORD:\s*\$\{DEMO_PASSWORD-([^}]*)\}", compose).group(1)
         self.assertIn(f"Username: <code>{user}</code>", landing)
         self.assertIn(f"Password: <code>{password}</code>", landing)
+
+
+class ProxyHttpsTests(TestCase):
+    def test_request_via_nginx_https_is_treated_as_secure(self):
+        # Nginx sets X-Forwarded-Proto; Django must then build https:// URLs
+        # and apply its HTTPS-only CSRF checks.
+        response = self.client.get("/health", headers={"x-forwarded-proto": "https"})
+        self.assertTrue(response.wsgi_request.is_secure())
+        self.assertFalse(self.client.get("/health").wsgi_request.is_secure())
