@@ -30,12 +30,28 @@ if [ -f monitoring/docker-compose.yml ]; then
     echo "https://example.invalid/replace-me" > /opt/app/secrets/alert_webhook
     chmod 644 /opt/app/secrets/alert_webhook
   fi
+  # node-exporter reads the backup script's metrics from here (alert BackupMissing).
+  install -d -m 0755 /var/lib/node_exporter/textfile
   docker compose -f monitoring/docker-compose.yml --env-file /opt/app/.env up -d
 fi
+
+# Nightly database backups: install or refresh the systemd timer. The first time,
+# also take a backup straight away so the setup is proven on this deploy.
+# A backup problem never fails the deploy; the BackupMissing alert reports it.
+install_backups() {
+  install -m 0644 infra/vm/systemd/db-backup.service infra/vm/systemd/db-backup.timer /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable --now db-backup.timer
+  if [ ! -f /var/lib/node_exporter/textfile/db_backup.prom ]; then
+    systemctl start --no-block db-backup.service
+    echo "first database backup started (journalctl -u db-backup)"
+  fi
+}
 
 for _ in $(seq 1 30); do
   if curl -fsS http://127.0.0.1:8000/health; then
     echo
+    install_backups || echo "WARNING: could not set up database backups" >&2
     echo "deploy ok: $SHA"
     exit 0
   fi

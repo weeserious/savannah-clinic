@@ -80,6 +80,14 @@ The site is served over HTTPS with a free Let's Encrypt certificate for `13-247-
 - **If anything fails** (no certificate, port 443 closed), the script falls back to plain HTTP and prints a `WARNING` in the deploy log, so the site stays up.
 - **Own domain later:** point its A record at the Elastic IP and change `HTTPS_DOMAIN` in [scripts/deploy.sh](scripts/deploy.sh).
 
+## Database backups
+
+- **When and where:** every night at 00:30 UTC, a systemd timer on the VM runs [scripts/backup-db.sh](scripts/backup-db.sh). It dumps Postgres, checks the dump is a readable archive containing the clinic tables, and uploads it to a private, encrypted S3 bucket (`sav-db-backups-<account-id>`). Backups are kept for 30 days. The newest copy also stays on the VM for a fast restore.
+- **Protected from deletion:** the VM can add and read backups but can't delete them. The bucket is separate from the release bucket and isn't force-destroyed, so `terraform destroy` won't silently wipe it.
+- **Monitored:** the `BackupMissing` alert fires if no backup has succeeded in 26 hours.
+- **Restore:** `sudo bash scripts/restore-db.sh <latest | s3://... | file>`. It saves the current database first and restores in one transaction. See the [runbook](docs/incident-response.md#restoring-the-database).
+- **Set up automatically:** `deploy.sh` installs the timer and takes the first backup on the first deploy.
+
 ## Monitoring
 
 Prometheus probes `/health` and watches the host. Alerts go through Alertmanager to a webhook, and Grafana has an overview dashboard. None of these are exposed publicly; reach them through an SSH tunnel (see the [runbook](docs/incident-response.md#quick-reference)).

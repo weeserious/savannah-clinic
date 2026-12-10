@@ -28,7 +28,8 @@ services:
     image: prom/node-exporter:v1.8.2
     restart: unless-stopped
     pid: host
-    command: ["--path.rootfs=/host"]
+    # The textfile folder holds metrics written by scripts/backup-db.sh.
+    command: ["--path.rootfs=/host", "--collector.textfile.directory=/host/var/lib/node_exporter/textfile"]
     volumes:
       - /:/host:ro,rslave
 

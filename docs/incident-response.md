@@ -28,6 +28,7 @@ If SSH times out, your public IP has probably changed. Check it with `curl -4 if
 | Monitoring stack | Compose project `savannah-monitoring` |
 | Nginx | Port 443 (HTTPS) serves the site: `/` is the static landing page and everything else is proxied to `127.0.0.1:8000`. Port 80 redirects to HTTPS and answers Let's Encrypt renewals. Config: `/etc/nginx/sites-available/app` |
 | TLS certificate | `/etc/letsencrypt/live/13-247-132-41.sslip.io/`, renewed by `certbot.timer` |
+| Database backups | Nightly at 00:30 UTC (`db-backup.timer`) to S3 bucket `sav-db-backups-<account-id>` under `daily/`, kept 30 days. Newest copy also at `/opt/app/backups/latest.dump`. Log: `journalctl -u db-backup` |
 
 **Common commands**
 
@@ -186,6 +187,34 @@ What I noticed first was that Prometheus showed AppDown firing, but the webhook 
   **Never** run `docker volume prune` or `docker system prune --volumes`, because `dbdata` holds the patient records.
 - **When I escalate:** when the space can't be reclaimed, or when Postgres has already started failing writes. The fix then is to grow the EBS volume.
 - **How I know it is resolved:** free space is above 25% and the alert clears.
+
+## BackupMissing
+
+- **What the alert means:** no database backup has succeeded for 26 hours, or none has ever been recorded. The app may be fine. The risk is that a data-loss incident now would lose more than a day of records.
+- **How I confirm it is real:** on the VM, run `systemctl list-timers db-backup.timer` (is it scheduled?) and `journalctl -u db-backup --since -2d` (did it run, and what failed?). Then `cat /var/lib/node_exporter/textfile/db_backup.prom` shows the last success time.
+- **First actions and commands:** read the `FAILED:` line in the journal, fix the cause, then run a backup by hand and watch it:
+  ```bash
+  sudo systemctl start db-backup && journalctl -u db-backup -n 20 --no-pager
+  ```
+  - `database container ... is not running`: handle as [AppDown](#appdown) first.
+  - `upload to s3://... failed`: check the VM can reach S3 and still has its role: `aws sts get-caller-identity`, `aws s3 ls s3://sav-db-backups-<account-id>/daily/ | tail -3`.
+  - `dump is missing table` or `not a readable archive`: Postgres or disk trouble. Check `df -h` and `sudo docker logs --tail 100 savannah-app-db-1`.
+  - Timer missing: redeploy, or run `sudo systemctl enable --now db-backup.timer`.
+- **When I escalate:** when backups have failed for more than 2 days, or S3 access is denied (an IAM or Terraform problem).
+- **How I know it is resolved:** the manual run ends with `backup complete`, a new file appears in `daily/`, and the alert clears.
+
+## Restoring the database
+
+Use this when data has been lost or corrupted, or to undo a bad change. The script checks the backup before touching anything, asks you to type `RESTORE`, saves the current database to `/opt/app/backups/pre-restore-<time>.dump` first (so the restore can be undone), and replaces the data in one transaction (a failure changes nothing).
+
+```bash
+cd /opt/app/current
+aws s3 ls s3://sav-db-backups-<account-id>/daily/                        # pick a day
+sudo bash scripts/restore-db.sh s3://sav-db-backups-<account-id>/daily/clinic-<time>.dump
+sudo bash scripts/restore-db.sh latest                                    # or: newest local copy
+```
+
+The app is stopped during the restore, which takes seconds for this database. Record it as an incident. Afterwards, remove old `pre-restore-*.dump` files once you no longer need them.
 
 ## After an incident
 

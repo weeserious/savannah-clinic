@@ -1,0 +1,13 @@
+[Unit]
+Description=Back up the clinic database to S3
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# BACKUP_BUCKET can be set in .env to override the default bucket name.
+EnvironmentFile=-/opt/app/.env
+# aws-cli is installed as a snap, which lives in /snap/bin.
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+ExecStart=/bin/bash /opt/app/current/scripts/backup-db.sh
+Nice=10

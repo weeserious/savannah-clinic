@@ -17,3 +17,7 @@ output "deployer_role_arn" {
 output "ssh_command" {
   value = "ssh -i <path-to-private-key> ubuntu@${aws_eip.web.public_ip}"
 }
+
+output "backup_bucket" {
+  value = aws_s3_bucket.backups.id
+}

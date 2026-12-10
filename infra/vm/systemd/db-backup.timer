@@ -1,0 +1,12 @@
+[Unit]
+Description=Nightly clinic database backup
+
+[Timer]
+# 00:30 UTC = 03:30 in East Africa, when the clinic is closed.
+OnCalendar=*-*-* 00:30:00 UTC
+RandomizedDelaySec=10m
+# If the VM was off at that time, run as soon as it's back up.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

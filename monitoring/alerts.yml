@@ -50,3 +50,17 @@ groups:
         annotations:
           summary: "Less than 15% disk free on {{ $labels.mountpoint }}"
           runbook: "docs/incident-response.md#diskfilling"
+
+  - name: backups
+    rules:
+      # backup-db.sh records its last success time. Nightly backups mean a
+      # healthy value is under 24h old; 26h allows for a slow or delayed run.
+      - alert: BackupMissing
+        expr: >
+          (time() - clinic_db_backup_last_success_timestamp_seconds > 26 * 3600)
+          or absent(clinic_db_backup_last_success_timestamp_seconds)
+        for: 1h
+        labels: {severity: critical}
+        annotations:
+          summary: "No successful database backup in the last 26 hours"
+          runbook: "docs/incident-response.md#backupmissing"

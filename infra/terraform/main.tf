@@ -163,6 +163,76 @@ resource "aws_s3_bucket_policy" "artifacts_tls_only" {
   depends_on = [aws_s3_bucket_public_access_block.artifacts]
 }
 
+# ---------- Database backups ----------
+# Separate from the artifact bucket on purpose: no force_destroy, so
+# `terraform destroy` refuses to delete it while it still holds backups.
+# The name must match the default in scripts/backup-db.sh.
+resource "aws_s3_bucket" "backups" {
+  bucket = "${var.name_prefix}-db-backups-${data.aws_caller_identity.current.account_id}"
+}
+
+resource "aws_s3_bucket_public_access_block" "backups" {
+  bucket                  = aws_s3_bucket.backups.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_versioning" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+# Daily backups are kept for 30 days, then S3 removes them.
+resource "aws_s3_bucket_lifecycle_configuration" "backups" {
+  bucket = aws_s3_bucket.backups.id
+
+  rule {
+    id     = "keep-30-days"
+    status = "Enabled"
+    filter {
+      prefix = "daily/"
+    }
+    expiration {
+      days = 30
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 7
+    }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 1
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "backups_tls_only" {
+  bucket = aws_s3_bucket.backups.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = [aws_s3_bucket.backups.arn, "${aws_s3_bucket.backups.arn}/*"]
+      Condition = { Bool = { "aws:SecureTransport" = "false" } }
+    }]
+  })
+  depends_on = [aws_s3_bucket_public_access_block.backups]
+}
+
 # ---------- VM identity ----------
 data "aws_iam_policy_document" "ec2_assume" {
   statement {
@@ -247,6 +317,31 @@ resource "aws_instance" "web" {
 resource "aws_eip_association" "web" {
   instance_id   = aws_instance.web.id
   allocation_id = aws_eip.web.id
+}
+
+# Write and read backups, but never delete them: even if the VM were taken over,
+# the backup history can't be wiped from it (versioning keeps overwritten files).
+resource "aws_iam_role_policy" "vm_backups" {
+  name = "write-db-backups"
+  role = aws_iam_role.vm.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "WriteAndReadBackups"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject"]
+        Resource = "${aws_s3_bucket.backups.arn}/daily/*"
+      },
+      {
+        Sid       = "ListBackups"
+        Effect    = "Allow"
+        Action    = ["s3:ListBucket"]
+        Resource  = aws_s3_bucket.backups.arn
+        Condition = { StringLike = { "s3:prefix" = ["daily/*", "daily/"] } }
+      },
+    ]
+  })
 }
 
 # ---------- GitHub Actions -> AWS (no stored access keys) ----------
