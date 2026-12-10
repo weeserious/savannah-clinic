@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.contrib.auth.decorators import login_required
 from django.db import connection
 from django.db.models import Count, Max, Q
 from django.http import JsonResponse
@@ -17,6 +18,7 @@ ATTENTION = (
 )
 
 
+@login_required
 def dashboard(request):
     week_ago = timezone.now() - timedelta(days=7)
     attention = Visit.objects.filter(ATTENTION, visited_at__gte=week_ago)
@@ -30,6 +32,7 @@ def dashboard(request):
     return render(request, "visits/dashboard.html", context)
 
 
+@login_required
 def patient_list(request):
     if request.method == "POST":
         form = PatientForm(request.POST)
@@ -53,6 +56,7 @@ def patient_list(request):
     )
 
 
+@login_required
 def patient_detail(request, pk):
     patient = get_object_or_404(Patient, pk=pk)
     if request.method == "POST":
@@ -72,6 +76,8 @@ def patient_detail(request, pk):
 
 
 def health(request):
+    # Deliberately public: the deploy script and Prometheus probe it without logging in.
+    # It reveals nothing beyond up/down.
     # Checks the database, not just that Python is running.
     # 503 tells the monitoring probe the app is unhealthy.
     try:

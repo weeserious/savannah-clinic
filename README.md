@@ -37,7 +37,26 @@ A web app for registering patients at a community clinic and keeping a record of
 cp .env.example .env        # set DJANGO_SECRET_KEY and DB_PASSWORD
 docker compose up -d --build
 curl http://127.0.0.1:8000/health
+docker compose exec app python manage.py add_staff <username>   # prompts for a password
 ```
+
+Then sign in at http://127.0.0.1:8000/.
+
+## Staff accounts
+
+**Demo login:** username `demo`, password `clinic-demo`. The landing page and the login page both show it. It's a shared public account, so anyone can see and change the data, which is why the site holds synthetic data only. The account is created, or reset to this password, every time the app container starts. To change the credentials, set `DEMO_USERNAME` / `DEMO_PASSWORD` in `.env` and update [infra/vm/landing/index.html](infra/vm/landing/index.html) to match (a test fails if they drift apart). To turn the demo account off, set `DEMO_USERNAME=` (empty).
+
+Every clinic page requires a signed-in staff account. `/health` stays public so the deploy script and Prometheus can probe it. It only reports up or down. Sessions end after 8 hours or when the browser closes.
+
+Accounts are managed from the command line. On the VM, run these from the app directory:
+
+```bash
+docker compose exec app python manage.py add_staff <username>            # create an account
+docker compose exec app python manage.py add_staff <username> --reset    # set a new password
+docker compose exec app python manage.py add_staff <username> --disable  # block sign-in, keep history
+```
+
+Passwords are typed at a prompt, so they never appear in shell history, and they have to pass Django's password rules (length, not common, not all numbers, not similar to the username).
 
 Run the tests with `DJANGO_DEBUG=1 python manage.py test`.
 

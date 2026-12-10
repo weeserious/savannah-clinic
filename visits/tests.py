@@ -1,10 +1,24 @@
+import re
 from decimal import Decimal
+from pathlib import Path
+from unittest import mock
 
+from django.contrib.auth import get_user_model
+from django.core.management import CommandError, call_command
 from django.db.models import ProtectedError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import Patient, Visit
+
+
+class SignedInTestCase(TestCase):
+    """Clinic pages require login, so these tests run as a signed-in staff member."""
+
+    def setUp(self):
+        super().setUp()
+        self.user = get_user_model().objects.create_user("nurse", password="not-a-real-pass-123")
+        self.client.force_login(self.user)
 
 
 class HealthTests(TestCase):
@@ -14,7 +28,7 @@ class HealthTests(TestCase):
         self.assertEqual(response.json(), {"status": "ok"})
 
 
-class PatientTests(TestCase):
+class PatientTests(SignedInTestCase):
     def test_register_patient_redirects_to_detail(self):
         response = self.client.post(
             reverse("patient_list"), {"code": "P-0001", "sex": "F", "year_of_birth": 1990}
@@ -48,8 +62,9 @@ class PatientTests(TestCase):
             patient.delete()
 
 
-class VisitTests(TestCase):
+class VisitTests(SignedInTestCase):
     def setUp(self):
+        super().setUp()
         self.patient = Patient.objects.create(code="P-0010", sex="F", year_of_birth=1990)
 
     def test_log_visit_appears_on_patient_page(self):
@@ -76,7 +91,7 @@ class VisitTests(TestCase):
         self.assertTrue(high_bp.has_high_bp)
 
 
-class DashboardTests(TestCase):
+class DashboardTests(SignedInTestCase):
     def test_dashboard_counts_and_flags(self):
         patient = Patient.objects.create(code="P-0020", sex="M", year_of_birth=1975)
         Visit.objects.create(patient=patient, reason="Fever", temperature_c=Decimal("39.0"))
@@ -89,3 +104,145 @@ class DashboardTests(TestCase):
 
     def test_root_redirects_to_dashboard(self):
         self.assertRedirects(self.client.get("/"), reverse("dashboard"))
+
+
+class AuthTests(TestCase):
+    PASSWORD = "not-a-real-pass-123"
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("nurse", password=self.PASSWORD)
+        self.patient = Patient.objects.create(code="P-0030", sex="F", year_of_birth=1990)
+
+    def test_clinic_pages_require_login(self):
+        for url in [
+            reverse("dashboard"),
+            reverse("patient_list"),
+            reverse("patient_detail", args=[self.patient.pk]),
+        ]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertRedirects(response, f"{reverse('login')}?next={url}")
+
+    def test_anonymous_cannot_register_patient_or_log_visit(self):
+        self.client.post(reverse("patient_list"), {"code": "P-9999", "sex": "F", "year_of_birth": 1990})
+        self.client.post(reverse("patient_detail", args=[self.patient.pk]), {"reason": "Sneaky"})
+        self.assertFalse(Patient.objects.filter(code="P-9999").exists())
+        self.assertEqual(Visit.objects.count(), 0)
+
+    def test_health_stays_public_for_monitoring(self):
+        self.assertEqual(self.client.get("/health").status_code, 200)
+
+    def test_login_then_lands_on_requested_page(self):
+        url = reverse("patient_list")
+        response = self.client.post(
+            reverse("login"), {"username": "nurse", "password": self.PASSWORD, "next": url}
+        )
+        self.assertRedirects(response, url)
+
+    def test_login_does_not_redirect_offsite(self):
+        response = self.client.post(
+            reverse("login"),
+            {"username": "nurse", "password": self.PASSWORD, "next": "https://evil.example/"},
+        )
+        self.assertRedirects(response, reverse("dashboard"))
+
+    def test_wrong_password_is_rejected(self):
+        response = self.client.post(reverse("login"), {"username": "nurse", "password": "wrong"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "didn't match")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_disabled_account_cannot_sign_in(self):
+        self.user.is_active = False
+        self.user.save()
+        self.client.post(reverse("login"), {"username": "nurse", "password": self.PASSWORD})
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_logout_requires_post_and_ends_session(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
+        response = self.client.post(reverse("logout"))
+        self.assertRedirects(response, reverse("login"))
+        self.assertRedirects(self.client.get(reverse("dashboard")),
+                             f"{reverse('login')}?next={reverse('dashboard')}")
+
+
+class AddStaffCommandTests(TestCase):
+    def run_cmd(self, *args, password="Clinic-Shift-2026!", confirm=None):
+        answers = [password, confirm if confirm is not None else password]
+        with mock.patch("getpass.getpass", side_effect=answers):
+            call_command("add_staff", *args, stdout=mock.MagicMock())
+
+    def test_creates_account_that_can_sign_in(self):
+        self.run_cmd("amina")
+        self.assertTrue(self.client.login(username="amina", password="Clinic-Shift-2026!"))
+
+    def test_weak_password_is_refused(self):
+        with self.assertRaises(CommandError):
+            self.run_cmd("amina", password="12345678")
+        self.assertFalse(get_user_model().objects.filter(username="amina").exists())
+
+    def test_mismatched_confirmation_is_refused(self):
+        with self.assertRaises(CommandError):
+            self.run_cmd("amina", confirm="something-else-entirely")
+
+    def test_existing_account_needs_reset_flag(self):
+        self.run_cmd("amina")
+        with self.assertRaises(CommandError):
+            self.run_cmd("amina")
+        self.run_cmd("amina", "--reset", password="Another-Shift-2027!")
+        self.assertTrue(self.client.login(username="amina", password="Another-Shift-2027!"))
+
+    def test_disable_blocks_sign_in(self):
+        self.run_cmd("amina")
+        call_command("add_staff", "amina", "--disable", stdout=mock.MagicMock())
+        self.assertFalse(self.client.login(username="amina", password="Clinic-Shift-2026!"))
+
+
+DEMO = {"DEMO_USERNAME": "demo", "DEMO_PASSWORD": "clinic-demo", "DEMO_ENABLED": True}
+NO_DEMO = {"DEMO_USERNAME": "", "DEMO_PASSWORD": "", "DEMO_ENABLED": False}
+
+
+class DemoAccountTests(TestCase):
+    @override_settings(**DEMO)
+    def test_ensure_demo_user_creates_working_login(self):
+        call_command("ensure_demo_user", stdout=mock.MagicMock())
+        self.assertTrue(self.client.login(username="demo", password="clinic-demo"))
+        user = get_user_model().objects.get(username="demo")
+        self.assertFalse(user.is_staff or user.is_superuser)
+
+    @override_settings(**DEMO)
+    def test_ensure_demo_user_repairs_changed_or_disabled_account(self):
+        user = get_user_model().objects.create_user("demo", password="someone-changed-it")
+        user.is_active = False
+        user.is_superuser = True
+        user.save()
+        call_command("ensure_demo_user", stdout=mock.MagicMock())
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_superuser)
+        self.assertTrue(self.client.login(username="demo", password="clinic-demo"))
+
+    @override_settings(**NO_DEMO)
+    def test_demo_off_creates_nothing_and_hides_credentials(self):
+        call_command("ensure_demo_user", stdout=mock.MagicMock())
+        self.assertFalse(get_user_model().objects.exists())
+        self.assertNotContains(self.client.get(reverse("login")), "Demo login")
+
+    @override_settings(**DEMO)
+    def test_login_page_shows_demo_credentials(self):
+        response = self.client.get(reverse("login"))
+        self.assertContains(response, "Demo login")
+        self.assertContains(response, "<code>demo</code>", html=True)
+        self.assertContains(response, "<code>clinic-demo</code>", html=True)
+
+    def test_landing_page_matches_compose_defaults(self):
+        # The landing page is static HTML served by Nginx, so it can't read the
+        # environment. This catches the two drifting apart.
+        root = Path(__file__).resolve().parent.parent
+        compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+        landing = (root / "infra/vm/landing/index.html").read_text(encoding="utf-8")
+        user = re.search(r"DEMO_USERNAME:\s*\$\{DEMO_USERNAME-([^}]*)\}", compose).group(1)
+        password = re.search(r"DEMO_PASSWORD:\s*\$\{DEMO_PASSWORD-([^}]*)\}", compose).group(1)
+        self.assertIn(f"Username: <code>{user}</code>", landing)
+        self.assertIn(f"Password: <code>{password}</code>", landing)

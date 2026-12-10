@@ -66,6 +66,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'visits.context_processors.demo_login',
             ],
         },
     },
@@ -138,3 +139,20 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Authentication: every clinic page requires a signed-in staff account.
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "dashboard"
+LOGOUT_REDIRECT_URL = "login"
+
+# Sessions last one working shift (8 hours) and end when the browser closes,
+# so a shared clinic computer doesn't stay signed in overnight.
+SESSION_COOKIE_AGE = 8 * 60 * 60
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+# Public demo account. When both are set, `manage.py ensure_demo_user` (run at
+# container start) creates or resets this account, and the login page shows the
+# credentials so visitors can try the app. Leave either empty to turn it off.
+DEMO_USERNAME = os.environ.get("DEMO_USERNAME", "").strip()
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
+DEMO_ENABLED = bool(DEMO_USERNAME and DEMO_PASSWORD)

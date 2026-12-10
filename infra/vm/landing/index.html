@@ -13,6 +13,11 @@
             border-radius: .4rem; text-decoration: none; font-weight: 600; margin-right: .5rem; }
     a.link { color: #115e59; }
     .note { color: #6b7785; font-size: .9rem; margin-top: 1.5rem; }
+    /* Keep these credentials in step with DEMO_USERNAME / DEMO_PASSWORD in docker-compose.yml. */
+    .demo { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: .5rem;
+            padding: .8rem 1rem; margin: 1.2rem 0; }
+    .demo code { font-size: 1.05rem; font-weight: 600; color: #115e59; }
+    .demo small { display: block; color: #6b7785; margin-top: .3rem; }
   </style>
 </head>
 <body>
@@ -22,6 +27,12 @@
   </header>
   <main>
     <p>Register patients, log visits and spot readings that need attention.</p>
+    <div class="demo">
+      <strong>Demo login</strong>
+      <div>Username: <code>demo</code></div>
+      <div>Password: <code>clinic-demo</code></div>
+      <small>Shared public account. Anyone can see and change the data.</small>
+    </div>
     <p><a class="btn" href="/dashboard/">Open the register</a> <a class="link" href="/health">System status</a></p>
     <p class="note">Demo system. Synthetic data only.</p>
   </main>
