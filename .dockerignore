@@ -1,9 +1,14 @@
 .git
+.github
 .venv
+.claude
 __pycache__
 *.pyc
 .env
 db.sqlite3
+.coverage
+htmlcov
 infra
 monitoring
+scripts
 docs

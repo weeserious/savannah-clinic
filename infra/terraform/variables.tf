@@ -25,9 +25,16 @@ variable "github_repo" {
   description = "owner/repo allowed to deploy from GitHub Actions"
 }
 
+variable "enable_ssh" {
+  type        = bool
+  default     = true
+  description = "Open port 22 to ssh_cidr. On by default: the VM hosts several sites that are managed over SSH."
+}
+
 variable "ssh_cidr" {
   type        = string
-  description = "Your public IPv4 as a /32, for example 203.0.113.7/32. No default on purpose."
+  default     = null
+  description = "Your public IPv4 as a /32, for example 203.0.113.7/32. Required while enable_ssh = true."
   validation {
     condition     = var.ssh_cidr != "0.0.0.0/0"
     error_message = "SSH must not be open to the whole internet."

@@ -2,7 +2,7 @@
 
 A web app for registering patients at a community clinic and keeping a record of their visits.
 
-**Live:** https://13-247-132-41.sslip.io/ (typing the bare IP, http://13.247.132.41/, redirects there)
+**Live:** https://clinic.elkardev.co.ke/
 
 ## Features
 
@@ -42,6 +42,22 @@ docker compose exec app python manage.py add_staff <username>   # prompts for a 
 
 Then sign in at http://127.0.0.1:8000/.
 
+`docker compose up` runs a one-off `migrate` service (migrations and the demo account) before the app starts, so the app container itself never migrates. On the VM, [scripts/deploy.sh](scripts/deploy.sh) runs that step separately before replacing the app, so a failed migration stops the deploy and the old version keeps serving.
+
+### Checks before you push
+
+The same checks CI runs:
+
+```bash
+pip install -r requirements-dev.txt
+ruff check . && ruff format --check .      # lint and formatting (ruff format . fixes formatting)
+DJANGO_DEBUG=1 coverage run manage.py test && coverage report
+pip-audit -r requirements.txt
+python scripts/smoke_test.py http://127.0.0.1:8000   # against the running Docker stack
+```
+
+Tool settings are in [pyproject.toml](pyproject.toml).
+
 ## Staff accounts
 
 **Demo login:** username `demo`, password `clinic-demo`. The landing page and the login page both show it. It's a shared public account, so anyone can see and change the data, which is why the site holds synthetic data only. The account is created, or reset to this password, every time the app container starts. To change the credentials, set `DEMO_USERNAME` / `DEMO_PASSWORD` in `.env` and update [infra/vm/landing/index.html](infra/vm/landing/index.html) to match (a test fails if they drift apart). To turn the demo account off, set `DEMO_USERNAME=` (empty).
@@ -62,7 +78,10 @@ Run the tests with `DJANGO_DEBUG=1 python manage.py test`.
 
 ## How a change reaches production
 
-1. **Push to `main`.** GitHub Actions validates the change: `manage.py check`, a check for missing migrations, the unit tests and a Docker image build. Pull requests run the same checks but do not deploy.
+1. **Push to `main`.** GitHub Actions runs three checks in parallel. Pull requests run the same checks but do not deploy.
+   - **quality:** lint and formatting (ruff), and known vulnerabilities in the Python dependencies (pip-audit).
+   - **test:** `manage.py check`, a check for missing migrations, and the unit tests with coverage. The build fails below 95%, and the report appears in the run summary.
+   - **image:** builds the production image, starts it with Postgres (migrations run first), runs [scripts/smoke_test.py](scripts/smoke_test.py) through the real login flow, and scans the image with Trivy. The build fails on HIGH or CRITICAL vulnerabilities that have a fix available.
 2. **Upload.** Once every check is green, GitHub authenticates to AWS with a short-lived OIDC token (no stored access keys) and uploads the release to a private S3 bucket.
 3. **Deploy.** AWS Systems Manager tells the VM to download that release and run [scripts/deploy.sh](scripts/deploy.sh), which rebuilds the containers and waits for `/health`.
 4. **Report.** The workflow passes or fails depending on the deploy script's result, so a deploy that doesn't come up healthy shows as a red pipeline.
@@ -71,14 +90,14 @@ Run the tests with `DJANGO_DEBUG=1 python manage.py test`.
 
 ## HTTPS
 
-The site is served over HTTPS with a free Let's Encrypt certificate for `13-247-132-41.sslip.io`. [sslip.io](https://sslip.io) is a public DNS service that resolves that name to the Elastic IP, so no domain or DNS setup is needed.
+The site is served over HTTPS at `clinic.elkardev.co.ke`, with a free Let's Encrypt certificate on the VM. DNS is on Cloudflare with the proxy on, in "Full (strict)" SSL mode, so traffic is encrypted both from the visitor to Cloudflare and from Cloudflare to the VM. Nginx trusts Cloudflare's `CF-Connecting-IP` header (from Cloudflare's IP ranges only), so the login rate limit and the logs see real visitor IPs.
 
 - Every deploy runs [scripts/setup-https.sh](scripts/setup-https.sh). The first time, it installs certbot and gets the certificate. After that it only re-installs the Nginx config. Certbot's systemd timer renews the certificate automatically and reloads Nginx.
 - Plain HTTP (including the bare IP) redirects to HTTPS. Port 80 stays open for those redirects and for certificate renewals.
 - Session and CSRF cookies are sent over HTTPS only (`DJANGO_HTTPS=1`, set by the script).
 - Login attempts are rate-limited in Nginx to 10 a minute per IP address. Anything above that gets `429 Too Many Requests`.
 - **If anything fails** (no certificate, port 443 closed), the script falls back to plain HTTP and prints a `WARNING` in the deploy log, so the site stays up.
-- **Own domain later:** point its A record at the Elastic IP and change `HTTPS_DOMAIN` in [scripts/deploy.sh](scripts/deploy.sh).
+- **Changing the domain:** point the new name at the Elastic IP and change `HTTPS_DOMAIN` in [scripts/deploy.sh](scripts/deploy.sh). The next deploy gets a certificate for it and adds it to Django's allowed hosts.
 
 ## Database backups
 
@@ -90,7 +109,28 @@ The site is served over HTTPS with a free Let's Encrypt certificate for `13-247-
 
 ## Monitoring
 
-Prometheus probes `/health` and watches the host. Alerts go through Alertmanager to a webhook, and Grafana has an overview dashboard. None of these are exposed publicly; reach them through an SSH tunnel (see the [runbook](docs/incident-response.md#quick-reference)).
+Prometheus probes `/health` and watches the host. Alerts go through Alertmanager to a webhook, and Grafana has an overview dashboard. None of these are exposed publicly. Reach them through an SSH tunnel (see the [runbook](docs/incident-response.md#quick-reference)).
+
+## Infrastructure (Terraform)
+
+- **SSH access.** Port 22 is open to `ssh_cidr` (your IP), because the VM also hosts other sites that are managed over SSH. It is also open to AWS's EC2 Instance Connect service, so the console's **Connect → EC2 Instance Connect** button works even after your IP changes. AWS Session Manager is a third way in that needs no open port (console **Connect → Session Manager**, or `terraform output ssm_shell_command`).
+- **The VM is protected from accidental replacement.** The database lives on its disk, so Terraform ignores changes to the Ubuntu image and to the first-boot script (`lifecycle.ignore_changes`). A new Ubuntu release, or editing `infra/vm/`, never makes `terraform apply` restart or rebuild the VM. Deploys keep the VM's config current instead. To rebuild it deliberately, back up first and then run `terraform apply -replace=aws_instance.web`.
+- **Shared, locked state.** Terraform state is kept in a versioned, encrypted S3 bucket, with S3 locking so two applies can't run at once.
+
+### Terraform state: one-time move to S3
+
+The state bucket is created by its own small stack in [infra/terraform-state/](infra/terraform-state/). Then the main stack's existing local state is copied into it:
+
+```bash
+cd infra/terraform-state
+terraform init && terraform apply              # creates sav-tfstate-<account-id>
+
+cd ../terraform
+terraform init -migrate-state -backend-config="bucket=sav-tfstate-<account-id>"
+terraform plan                                  # should be unchanged from before the move
+```
+
+After that, every `terraform init` in `infra/terraform` needs the same `-backend-config` value. Once the plan looks right, the local `terraform.tfstate` and `terraform.tfstate.backup` files are no longer used. Keep them until you're confident, then remove them yourself.
 
 ## Repository layout
 
@@ -100,7 +140,9 @@ Prometheus probes `/health` and watches the host. Alerts go through Alertmanager
 | `Dockerfile`, `docker-compose.yml` | App and database containers |
 | `infra/terraform/` | AWS infrastructure (network, VM, S3, IAM, GitHub OIDC) |
 | `infra/vm/` | Cloud-init, first-boot bootstrap, Nginx config, landing page |
-| `scripts/deploy.sh` | Deploy script run on the VM |
+| `scripts/deploy.sh` | Deploy script run on the VM (also sets up HTTPS and backups) |
+| `scripts/` (others) | HTTPS setup, database backup and restore, smoke test |
+| `pyproject.toml`, `requirements-dev.txt` | Lint, format and coverage settings; CI tools |
 | `monitoring/` | Prometheus, Alertmanager, Grafana and exporters |
 | `.github/workflows/deploy.yml` | CI/CD pipeline |
 

@@ -1,0 +1,5 @@
+# Development and CI tools. Not installed in the production image.
+-r requirements.txt
+coverage==7.17.5
+pip-audit==2.10.1
+ruff==0.17.6

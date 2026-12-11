@@ -27,6 +27,21 @@ class HealthTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
 
+    def test_health_reports_503_when_database_is_down(self):
+        # Monitoring relies on this: a broken database must not look healthy.
+        with mock.patch("visits.views.connection.cursor", side_effect=Exception("db down")):
+            response = self.client.get("/health")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"status": "db_unavailable"})
+
+
+class ModelLabelTests(TestCase):
+    def test_patient_and_visit_labels(self):
+        patient = Patient.objects.create(code="P-0042", sex="F", year_of_birth=1990)
+        visit = Visit.objects.create(patient=patient, reason="Check-up")
+        self.assertEqual(str(patient), "P-0042")
+        self.assertEqual(str(visit), f"P-0042 @ {visit.visited_at:%Y-%m-%d}")
+
 
 class PatientTests(SignedInTestCase):
     def test_register_patient_redirects_to_detail(self):
@@ -45,7 +60,9 @@ class PatientTests(SignedInTestCase):
 
     def test_duplicate_code_is_rejected(self):
         Patient.objects.create(code="P-0003", sex="F", year_of_birth=1985)
-        self.client.post(reverse("patient_list"), {"code": "P-0003", "sex": "M", "year_of_birth": 1970})
+        self.client.post(
+            reverse("patient_list"), {"code": "P-0003", "sex": "M", "year_of_birth": 1970}
+        )
         self.assertEqual(Patient.objects.filter(code="P-0003").count(), 1)
 
     def test_search_filters_by_code(self):
@@ -84,7 +101,13 @@ class VisitTests(SignedInTestCase):
 
     def test_fever_and_blood_pressure_flags(self):
         fever = Visit(patient=self.patient, reason="x", temperature_c=Decimal("38.5"))
-        normal = Visit(patient=self.patient, reason="x", temperature_c=Decimal("36.8"), systolic=118, diastolic=76)
+        normal = Visit(
+            patient=self.patient,
+            reason="x",
+            temperature_c=Decimal("36.8"),
+            systolic=118,
+            diastolic=76,
+        )
         high_bp = Visit(patient=self.patient, reason="x", systolic=150, diastolic=95)
         self.assertTrue(fever.has_fever and fever.needs_attention)
         self.assertFalse(normal.needs_attention)
@@ -124,7 +147,9 @@ class AuthTests(TestCase):
                 self.assertRedirects(response, f"{reverse('login')}?next={url}")
 
     def test_anonymous_cannot_register_patient_or_log_visit(self):
-        self.client.post(reverse("patient_list"), {"code": "P-9999", "sex": "F", "year_of_birth": 1990})
+        self.client.post(
+            reverse("patient_list"), {"code": "P-9999", "sex": "F", "year_of_birth": 1990}
+        )
         self.client.post(reverse("patient_detail", args=[self.patient.pk]), {"reason": "Sneaky"})
         self.assertFalse(Patient.objects.filter(code="P-9999").exists())
         self.assertEqual(Visit.objects.count(), 0)
@@ -163,8 +188,9 @@ class AuthTests(TestCase):
         self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
         response = self.client.post(reverse("logout"))
         self.assertRedirects(response, reverse("login"))
-        self.assertRedirects(self.client.get(reverse("dashboard")),
-                             f"{reverse('login')}?next={reverse('dashboard')}")
+        self.assertRedirects(
+            self.client.get(reverse("dashboard")), f"{reverse('login')}?next={reverse('dashboard')}"
+        )
 
 
 class AddStaffCommandTests(TestCase):
@@ -197,6 +223,14 @@ class AddStaffCommandTests(TestCase):
         self.run_cmd("amina")
         call_command("add_staff", "amina", "--disable", stdout=mock.MagicMock())
         self.assertFalse(self.client.login(username="amina", password="Clinic-Shift-2026!"))
+
+    def test_reset_or_disable_unknown_account_is_an_error(self):
+        # A typo in the username must not silently create a new account.
+        with self.assertRaises(CommandError):
+            call_command("add_staff", "nobody", "--disable", stdout=mock.MagicMock())
+        with self.assertRaises(CommandError):
+            self.run_cmd("nobody", "--reset")
+        self.assertFalse(get_user_model().objects.filter(username="nobody").exists())
 
 
 DEMO = {"DEMO_USERNAME": "demo", "DEMO_PASSWORD": "clinic-demo", "DEMO_ENABLED": True}

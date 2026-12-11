@@ -1,28 +1,47 @@
 name: savannah-app
 
+# Settings shared by the app and the one-off migrate job.
+x-app-env: &app-env
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+  DB_HOST: db
+  DB_NAME: ${DB_NAME:-clinic}
+  DB_USER: ${DB_USER:-clinic}
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+  # 1 = site is served over HTTPS (set by scripts/setup-https.sh): cookies become HTTPS-only.
+  DJANGO_HTTPS: ${DJANGO_HTTPS:-0}
+  # Public demo login, shown on the login page and the landing page.
+  # Set DEMO_USERNAME= (empty) in .env to turn the demo account off.
+  # If you change these, update infra/vm/landing/index.html to match.
+  DEMO_USERNAME: ${DEMO_USERNAME-demo}
+  DEMO_PASSWORD: ${DEMO_PASSWORD-clinic-demo}
+
 services:
-  app:
+  # One-off job: applies migrations and sets up the demo account, then exits.
+  # `docker compose up` runs it before starting the app (handy locally). In
+  # production, scripts/deploy.sh runs it as its own step first, so a failed
+  # migration stops the deploy while the old app keeps serving.
+  migrate:
     build: .
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8000:8000"
-    environment:
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
-      DB_HOST: db
-      DB_NAME: ${DB_NAME:-clinic}
-      DB_USER: ${DB_USER:-clinic}
-      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
-      # 1 = site is served over HTTPS (set by scripts/setup-https.sh): cookies become HTTPS-only.
-      DJANGO_HTTPS: ${DJANGO_HTTPS:-0}
-      # Public demo login, shown on the login page and the landing page.
-      # Set DEMO_USERNAME= (empty) in .env to turn the demo account off.
-      # If you change these, update infra/vm/landing/index.html to match.
-      DEMO_USERNAME: ${DEMO_USERNAME-demo}
-      DEMO_PASSWORD: ${DEMO_PASSWORD-clinic-demo}
+    image: savannah-clinic:local
+    environment: *app-env
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py ensure_demo_user"]
     depends_on:
       db:
         condition: service_healthy
+
+  app:
+    build: .
+    image: savannah-clinic:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   db:
     image: postgres:16

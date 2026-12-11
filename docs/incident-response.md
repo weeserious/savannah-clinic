@@ -1,6 +1,6 @@
 # Incident response
 
-Runbook for the Savannah Clinic production VM (AWS EC2, `af-south-1`, public IP `13.247.132.41`, site at `https://13-247-132-41.sslip.io`).
+Runbook for the Savannah Clinic production VM (AWS EC2, `af-south-1`, public IP `13.247.132.41`, site at `https://clinic.elkardev.co.ke`, behind Cloudflare).
 Each alert in [monitoring/alerts.yml](../monitoring/alerts.yml) links to its section here through the `runbook` annotation.
 
 ## Quick reference
@@ -15,7 +15,7 @@ ssh -i <path-to-private-key> \
 
 Then use Prometheus at http://localhost:9090/alerts, Alertmanager at http://localhost:9093 and Grafana at http://localhost:3000 (dashboard "Savannah Clinic - Overview"). Grafana's admin password is `GRAFANA_ADMIN_PASSWORD` in `/opt/app/.env`.
 
-If SSH times out, your public IP has probably changed. Check it with `curl -4 ifconfig.me`, then update `ssh_cidr` and run `terraform apply`.
+If SSH times out, your public IP has probably changed. Check it with `curl -4 ifconfig.me`, then update `ssh_cidr` and run `terraform apply`. Until then, the AWS console gets you in from any network: EC2 → Instances → select the VM → **Connect**, then either the **EC2 Instance Connect** tab (user `ubuntu`) or the **Session Manager** tab. AWS Session Manager still gets you in without port 22 (it needs the AWS CLI with the Session Manager plugin): `aws ssm start-session --region af-south-1 --target <instance-id>` (`terraform output ssm_shell_command`).
 
 **Layout on the VM**
 
@@ -27,7 +27,7 @@ If SSH times out, your public IP has probably changed. Check it with `curl -4 if
 | App stack | Compose project `savannah-app`: containers `savannah-app-app-1`, `savannah-app-db-1` |
 | Monitoring stack | Compose project `savannah-monitoring` |
 | Nginx | Port 443 (HTTPS) serves the site: `/` is the static landing page and everything else is proxied to `127.0.0.1:8000`. Port 80 redirects to HTTPS and answers Let's Encrypt renewals. Config: `/etc/nginx/sites-available/app` |
-| TLS certificate | `/etc/letsencrypt/live/13-247-132-41.sslip.io/`, renewed by `certbot.timer` |
+| TLS certificate | `/etc/letsencrypt/live/clinic.elkardev.co.ke/`, renewed by `certbot.timer` |
 | Database backups | Nightly at 00:30 UTC (`db-backup.timer`) to S3 bucket `sav-db-backups-<account-id>` under `daily/`, kept 30 days. Newest copy also at `/opt/app/backups/latest.dump`. Log: `journalctl -u db-backup` |
 
 **Common commands**
@@ -37,7 +37,7 @@ sudo docker ps -a
 sudo docker logs --tail 100 savannah-app-app-1        
 sudo docker logs --tail 100 savannah-app-db-1         
 curl -s http://127.0.0.1:8000/health                   
-curl -s -o /dev/null -w "%{http_code}\n" https://13-247-132-41.sslip.io/health  
+curl -s -o /dev/null -w "%{http_code}\n" https://clinic.elkardev.co.ke/health  
 sudo certbot certificates                             # HTTPS certificate and its expiry date
 cd /opt/app/current && sudo docker compose --env-file /opt/app/.env up -d   
 sudo systemctl status nginx
@@ -72,7 +72,7 @@ Prometheus scrapes and evaluates every 15 s, and the probe times out after 5 s.
 
 - **What the alert means:** the blackbox exporter cannot get a 2xx from `/health`. That endpoint runs `SELECT 1` against PostgreSQL. A failure therefore means the app container is down, gunicorn is stuck, or the **database** is unreachable (the app returns 503 `db_unavailable`). Users are almost certainly affected.
 - **How I confirm it is real:**
-  1. From outside, run `curl -s -o /dev/null -w "%{http_code}\n" https://13-247-132-41.sslip.io/health`. A `502` means Nginx is up but the app is not. A `503` means the app is up but the DB is not. A timeout means the VM or Nginx is down. A certificate error means the HTTPS certificate expired or failed to renew: run `sudo certbot renew` on the VM and check `sudo systemctl status certbot.timer`.
+  1. From outside, run `curl -s -o /dev/null -w "%{http_code}\n" https://clinic.elkardev.co.ke/health`. A `502` means Nginx is up but the app is not. A `503` means the app is up but the DB is not. A timeout means the VM or Nginx is down. A certificate error means the HTTPS certificate expired or failed to renew: run `sudo certbot renew` on the VM and check `sudo systemctl status certbot.timer`. Through Cloudflare these show as its own error pages: `521`/`522` = the VM or Nginx is down or unreachable, `526` = the VM's certificate is invalid or expired.
   2. On the VM, run `curl -s http://127.0.0.1:8000/health` and `sudo docker ps -a`.
   3. If the app answers but the probe fails, check that the `blackbox` container is running and can reach `app:8000` on the `appnet` network. That would make this a monitoring fault, not an outage.
 - **First actions and commands:**

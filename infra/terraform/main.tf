@@ -78,10 +78,45 @@ resource "aws_vpc_security_group_ingress_rule" "https" {
   ip_protocol       = "tcp"
 }
 
+# SSH from one admin address (ssh_cidr). The VM hosts several sites managed over
+# SSH, so this is on by default. Session Manager also works as an alternative
+# (no open port needed); see docs/incident-response.md.
+moved {
+  from = aws_vpc_security_group_ingress_rule.ssh
+  to   = aws_vpc_security_group_ingress_rule.ssh[0]
+}
+
 resource "aws_vpc_security_group_ingress_rule" "ssh" {
+  count             = var.enable_ssh ? 1 : 0
   security_group_id = aws_security_group.web.id
   description       = "SSH from the admin address only"
   cidr_ipv4         = var.ssh_cidr
+  from_port         = 22
+  to_port           = 22
+  ip_protocol       = "tcp"
+
+  lifecycle {
+    precondition {
+      condition     = var.ssh_cidr != null
+      error_message = "enable_ssh = true needs ssh_cidr set to your IPv4 as a /32."
+    }
+  }
+}
+
+# SSH from AWS's EC2 Instance Connect service, so the console's "Connect" →
+# "EC2 Instance Connect" button works from any network, even after your home or
+# mobile IP changes. Only AWS's Instance Connect servers for this region can
+# reach port 22 through this rule, and each login needs an IAM user allowed to
+# call ec2-instance-connect:SendSSHPublicKey.
+data "aws_ec2_managed_prefix_list" "instance_connect" {
+  name = "com.amazonaws.${var.region}.ec2-instance-connect"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "ssh_instance_connect" {
+  count             = var.enable_ssh ? 1 : 0
+  security_group_id = aws_security_group.web.id
+  description       = "SSH from EC2 Instance Connect (AWS console)"
+  prefix_list_id    = data.aws_ec2_managed_prefix_list.instance_connect.id
   from_port         = 22
   to_port           = 22
   ip_protocol       = "tcp"
@@ -312,6 +347,19 @@ resource "aws_instance" "web" {
 
   # The VM installs packages on first boot, so the internet route must exist first.
   depends_on = [aws_internet_gateway.main, aws_route_table_association.public]
+
+  # The database lives on this VM's disk, so Terraform must never replace or
+  # restart it as a side effect:
+  # - ami: the lookup above always finds Canonical's newest image, and a new
+  #   image would force a replacement (losing the disk). OS updates happen on
+  #   the VM itself (apt).
+  # - user_data: only used on first boot. deploy.sh keeps Nginx, the landing
+  #   page and the rest up to date on every deploy; changing user_data would
+  #   otherwise stop and start the VM.
+  # To deliberately rebuild the VM: back up, then `terraform apply -replace=aws_instance.web`.
+  lifecycle {
+    ignore_changes = [ami, user_data]
+  }
 }
 
 resource "aws_eip_association" "web" {

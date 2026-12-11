@@ -4,9 +4,10 @@
 set -euo pipefail
 SHA="$1"
 
-# Public hostname for HTTPS. sslip.io resolves it to the Elastic IP, no DNS setup
-# needed. To move to your own domain, point its A record at the IP and change this.
-HTTPS_DOMAIN="13-247-132-41.sslip.io"
+# Public hostname for HTTPS. Its DNS record (Cloudflare, proxied) points at the
+# Elastic IP. Cloudflare's SSL mode must be "Full (strict)": this VM has its own
+# Let's Encrypt certificate for the name.
+HTTPS_DOMAIN="clinic.elkardev.co.ke"
 
 ln -sfn "/opt/app/releases/$SHA" /opt/app/current
 cd /opt/app/current
@@ -19,7 +20,13 @@ install -m 0644 infra/vm/landing/index.html /var/www/landing/index.html
 # secure cookies) and the app reads that at start. Falls back to HTTP on failure.
 bash scripts/setup-https.sh "$HTTPS_DOMAIN"
 
-docker compose --env-file /opt/app/.env up -d --build
+# Build first, then migrate as a separate step BEFORE the running app is touched.
+# If the migration fails, set -e stops the deploy here and the current app keeps
+# serving. (Letting `up` do it would remove the old app container first.)
+docker compose --env-file /opt/app/.env build
+docker compose --env-file /opt/app/.env up -d db
+docker compose --env-file /opt/app/.env run --rm migrate
+docker compose --env-file /opt/app/.env up -d
 
 # Monitoring joins the app's network, so it starts after the app stack.
 if [ -f monitoring/docker-compose.yml ]; then

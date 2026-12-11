@@ -15,11 +15,13 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("username")
         parser.add_argument(
-            "--reset", action="store_true",
+            "--reset",
+            action="store_true",
             help="Set a new password for an existing account instead of creating one.",
         )
         parser.add_argument(
-            "--disable", action="store_true",
+            "--disable",
+            action="store_true",
             help="Disable an existing account so it can no longer sign in (keeps its history).",
         )
 
@@ -47,11 +49,9 @@ class Command(BaseCommand):
         try:
             validate_password(password, user)
         except ValidationError as e:
-            raise CommandError(" ".join(e.messages))
+            raise CommandError(" ".join(e.messages)) from e
 
         user.set_password(password)
         user.is_active = True
         user.save()
-        self.stdout.write(self.style.SUCCESS(
-            f"{'Updated' if existing else 'Created'} {username}."
-        ))
+        self.stdout.write(self.style.SUCCESS(f"{'Updated' if existing else 'Created'} {username}."))

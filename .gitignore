@@ -8,3 +8,4 @@ staticfiles/
 *.tfstate.*
 .terraform/
 terraform.tfvars
+*.tfplan
