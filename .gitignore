@@ -9,3 +9,4 @@ staticfiles/
 .terraform/
 terraform.tfvars
 *.tfplan
+.coverage

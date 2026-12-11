@@ -79,6 +79,39 @@ class PatientTests(SignedInTestCase):
             patient.delete()
 
 
+class SmokeTestCleanupTests(SignedInTestCase):
+    def url(self, patient):
+        return reverse("delete_smoke_test_patient", args=[patient.pk])
+
+    def test_smoke_test_patient_and_visits_are_deleted(self):
+        patient = Patient.objects.create(code="P-SMOKE-123", sex="F", year_of_birth=1988)
+        Visit.objects.create(patient=patient, reason="Smoke test fever check")
+        response = self.client.post(self.url(patient))
+        self.assertRedirects(response, reverse("patient_list"))
+        self.assertFalse(Patient.objects.filter(pk=patient.pk).exists())
+        self.assertFalse(Visit.objects.exists())
+
+    def test_real_patient_cannot_be_deleted(self):
+        patient = Patient.objects.create(code="P-0042", sex="M", year_of_birth=1975)
+        Visit.objects.create(patient=patient, reason="Check-up")
+        self.assertEqual(self.client.post(self.url(patient)).status_code, 404)
+        self.assertTrue(Patient.objects.filter(pk=patient.pk).exists())
+        self.assertEqual(Visit.objects.count(), 1)
+
+    def test_get_does_not_delete(self):
+        patient = Patient.objects.create(code="P-SMOKE-124", sex="F", year_of_birth=1988)
+        self.assertEqual(self.client.get(self.url(patient)).status_code, 405)
+        self.assertTrue(Patient.objects.filter(pk=patient.pk).exists())
+
+    def test_anonymous_cannot_delete(self):
+        patient = Patient.objects.create(code="P-SMOKE-125", sex="F", year_of_birth=1988)
+        self.client.logout()
+        response = self.client.post(self.url(patient))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response["Location"])
+        self.assertTrue(Patient.objects.filter(pk=patient.pk).exists())
+
+
 class VisitTests(SignedInTestCase):
     def setUp(self):
         super().setUp()

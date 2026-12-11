@@ -1,11 +1,12 @@
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import Count, Max, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from .forms import PatientForm, VisitForm
 from .models import FEVER_C, HIGH_DIASTOLIC, HIGH_SYSTOLIC, Patient, Visit
@@ -73,6 +74,24 @@ def patient_detail(request, pk):
         "visits/patient_detail.html",
         {"patient": patient, "visits": patient.visits.all(), "form": form},
     )
+
+
+# Patient codes the smoke test (scripts/smoke_test.py) uses for its test patient.
+SMOKE_TEST_PREFIX = "P-SMOKE-"
+
+
+@login_required
+@require_POST
+def delete_smoke_test_patient(request, pk):
+    # Lets the smoke test remove the patient it created, so test runs against
+    # the live site leave no data behind. Deliberately narrow: only patients
+    # whose code has the smoke-test prefix can be deleted; real records 404.
+    # Visits are PROTECTed, so they are removed first, in one transaction.
+    patient = get_object_or_404(Patient, pk=pk, code__startswith=SMOKE_TEST_PREFIX)
+    with transaction.atomic():
+        patient.visits.all().delete()
+        patient.delete()
+    return redirect("patient_list")
 
 
 def health(request):

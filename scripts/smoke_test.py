@@ -7,8 +7,8 @@ Checks the whole login flow and the core clinic actions against a live server
     python scripts/smoke_test.py https://localhost --insecure   # self-signed certificate
 
 Logs in with the demo account (DEMO_USERNAME / DEMO_PASSWORD, default demo /
-clinic-demo) and creates one test patient with one visit. Don't point it at a
-site whose data matters.
+clinic-demo) and creates one test patient (code P-SMOKE-...) with one visit,
+then deletes them again, so a run against the live site leaves no data behind.
 """
 
 import argparse
@@ -48,7 +48,11 @@ def new_session():
     handlers = [urllib.request.HTTPCookieProcessor(jar), NoRedirect()]
     if args.insecure:
         handlers.append(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
-    return jar, urllib.request.build_opener(*handlers)
+    opener = urllib.request.build_opener(*handlers)
+    # Cloudflare (in front of the live site) blocks Python's default
+    # "Python-urllib" User-Agent with a 403, so identify the script instead.
+    opener.addheaders = [("User-Agent", "savannah-clinic-smoke-test/1.0")]
+    return jar, opener
 
 
 def req(opener, path, data=None, referer=None):
@@ -155,6 +159,22 @@ check("log a visit and see it on the patient page", "Smoke test fever check" in 
 
 st, _, dash = req(s, "/dashboard/")
 check("dashboard shows the new visit", st == 200 and code in dash, st)
+
+# Clean up: delete the test patient and its visit (the app only allows this
+# for P-SMOKE- codes), then confirm it's gone.
+m = re.fullmatch(r"/patients/(\d+)/", detail)
+if m:
+    st, loc, _ = req(
+        s,
+        f"/patients/{m[1]}/delete-smoke-test/",
+        {"csrfmiddlewaretoken": csrf(dash)},
+        referer="/dashboard/",
+    )
+    check("cleanup: test patient deleted", st == 302 and loc.endswith("/patients/"), st)
+    st, _, _ = req(s, detail)
+    check("cleanup: test patient is gone", st == 404, st)
+else:
+    check("cleanup: test patient deleted", False, "no patient was created")
 
 st, _, _ = req(s, "/accounts/logout/")
 check("logout by GET is rejected (POST only)", st == 405, st)
