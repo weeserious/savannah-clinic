@@ -4,35 +4,93 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Community Clinic Register</title>
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Nunito:400,600,700,800&display=swap">
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f7f8; color: #1f2933; line-height: 1.5; }
-    header { background: #0f766e; color: #fff; padding: 2.5rem 1rem; text-align: center; }
-    header h1 { margin: 0 0 .4rem; }
-    main { max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
-    a.btn { display: inline-block; background: #0f766e; color: #fff; padding: .7rem 1.2rem;
-            border-radius: .4rem; text-decoration: none; font-weight: 600; margin-right: .5rem; }
-    a.link { color: #115e59; }
+    :root { --green: #2f6f4e; --green-dark: #245a3f; --ochre: #e3a33b; --ochre-dark: #c98a22; --ink: #26332c; --muted: #75817a; --bg: #f3f5f1; }
+    body { font-family: "Nunito", -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+    .navbar { background: #fff; box-shadow: 0 2px 4px rgba(38, 51, 44, .06); padding-top: .9rem; padding-bottom: .9rem; }
+    .navbar-brand { font-weight: 800; color: var(--ink) !important; display: flex; align-items: center; }
+    .brand-mark { display: inline-flex; width: 32px; height: 32px; border-radius: 6px; background: var(--ochre); color: #fff;
+                  align-items: center; justify-content: center; font-weight: 800; font-size: 1.2rem; margin-right: .6rem; }
+    .hero { background: var(--green); color: #fff; overflow: hidden; }
+    .hero .copy { padding: 5rem 0 5.5rem; }
+    .hero h1 { font-weight: 800; font-size: 2.7rem; line-height: 1.15; margin-bottom: 1rem; }
+    .hero .lead { color: #d9ebe0; font-size: 1.2rem; margin-bottom: 2rem; }
+    .hero .photo { position: absolute; top: 0; right: 0; bottom: 0; width: 48%;
+                   background: url("https://images.unsplash.com/photo-1631217868264-e5b90bb7e133?w=1400&q=70&auto=format&fit=crop") center / cover;
+                   clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%); }
+    .btn { font-weight: 700; border-radius: 4px; padding: .75rem 1.5rem; }
+    .btn-ochre { background: var(--ochre); color: #fff; border: 0; border-bottom: 3px solid var(--ochre-dark); }
+    .btn-ochre:hover { background: var(--ochre-dark); color: #fff; }
+    .btn-line { color: #fff; border: 2px solid rgba(255, 255, 255, .6); margin-left: .5rem; }
+    .btn-line:hover { color: var(--green); background: #fff; border-color: #fff; }
     /* Keep these credentials in step with DEMO_USERNAME / DEMO_PASSWORD in docker-compose.yml. */
-    .demo { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: .5rem;
-            padding: .8rem 1rem; margin: 1.2rem 0; }
-    .demo code { font-size: 1.05rem; font-weight: 600; color: #115e59; }
-    .demo small { display: block; color: #6b7785; margin-top: .3rem; }
+    .demo { background: #fff; border-radius: 6px; box-shadow: 0 6px 18px rgba(38, 51, 44, .12); padding: 1.5rem 1.75rem;
+            margin-top: -3rem; position: relative; border-top: 5px solid var(--ochre); }
+    .demo h2 { font-size: 1.15rem; font-weight: 800; margin-bottom: .6rem; }
+    .demo code { font-size: 1.05rem; font-weight: 700; color: var(--green-dark); background: transparent; padding: 0; }
+    .demo small { display: block; color: var(--muted); margin-top: .5rem; }
+    .feature { padding: 3.5rem 0 4rem; }
+    .feature h3 { font-size: 1.1rem; font-weight: 800; margin: .9rem 0 .4rem; }
+    .feature p { color: var(--muted); margin: 0; }
+    .icon { width: 52px; height: 52px; border-radius: 50%; background: #e3efe7; color: var(--green); display: flex;
+            align-items: center; justify-content: center; font-weight: 800; font-size: 1.3rem; }
+    footer { background: #1f2a24; color: #a7b5ad; padding: 1.2rem 0; font-size: .9rem; }
+    footer a { color: #fff; }
+    @media (max-width: 991.98px) {
+      .hero .photo { display: none; }
+      .hero .copy { padding: 3.5rem 0 5rem; }
+      .hero h1 { font-size: 2.1rem; }
+      .btn-line { margin-left: 0; margin-top: .5rem; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>+ Community Clinic Register</h1>
-    <div>Patient visit records, simple and fast</div>
-  </header>
-  <main>
-    <p>Register patients, log visits and spot readings that need attention.</p>
-    <div class="demo">
-      <strong>Demo login</strong>
-      <div>Username: <code>demo</code></div>
-      <div>Password: <code>clinic-demo</code></div>
-      <small>Shared public account. Anyone can see and change the data.</small>
+  <nav class="navbar navbar-light">
+    <div class="container">
+      <a class="navbar-brand" href="/"><span class="brand-mark">+</span>Community Clinic Register</a>
     </div>
-    <p><a class="btn" href="/dashboard/">Open the register</a> <a class="link" href="/health">System status</a></p>
-  </main>
+  </nav>
+  <section class="hero position-relative">
+    <div class="photo"></div>
+    <div class="container">
+      <div class="row">
+        <div class="col-lg-6 copy">
+          <h1>Patient visit records for a small clinic</h1>
+          <p class="lead">Register patients, log visits and spot readings that need attention.</p>
+          <a class="btn btn-ochre" href="/dashboard/">Open the register</a>
+          <a class="btn btn-line" href="/health">System status</a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-6">
+        <div class="demo">
+          <h2>Demo login</h2>
+          <div>Username: <code>demo</code></div>
+          <div>Password: <code>clinic-demo</code></div>
+          <small>Shared public account. Anyone can see and change the data.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="feature">
+    <div class="container">
+      <div class="row">
+        <div class="col-md-4 mb-4 mb-md-0"><div class="icon">1</div><h3>Register patients</h3><p>Each patient has a code, sex and year of birth.</p></div>
+        <div class="col-md-4 mb-4 mb-md-0"><div class="icon">2</div><h3>Log visits</h3><p>Reason for the visit, temperature and blood pressure.</p></div>
+        <div class="col-md-4"><div class="icon">3</div><h3>See what needs attention</h3><p>Fever and high blood pressure are flagged on the dashboard.</p></div>
+      </div>
+    </div>
+  </section>
+  <footer>
+    <div class="container d-flex justify-content-between">
+      <span>Community Clinic Register</span>
+      <a href="/health">System status</a>
+    </div>
+  </footer>
 </body>
 </html>

@@ -4,77 +4,138 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Clinic Register{% endblock %}</title>
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Nunito:400,600,700,800&display=swap">
   <style>
-    :root { --brand: #0f766e; --brand-dark: #115e59; --bg: #f5f7f8; --card: #fff;
-            --text: #1f2933; --muted: #6b7785; --line: #e2e8ec; --warn: #b45309; --warn-bg: #fef3c7; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: var(--bg); color: var(--text); line-height: 1.5; }
-    header { background: var(--brand); color: #fff; }
-    .bar { max-width: 56rem; margin: 0 auto; padding: .9rem 1rem; display: flex;
-           align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
-    .brand { font-weight: 700; font-size: 1.15rem; color: #fff; text-decoration: none; }
-    nav a { color: #d6f1ee; text-decoration: none; margin-left: 1rem; }
-    nav a:hover { color: #fff; text-decoration: underline; }
-    nav { display: flex; align-items: center; flex-wrap: wrap; }
-    nav .who { color: #d6f1ee; margin-left: 1.5rem; font-size: .9rem; }
-    nav form.logout { display: inline; margin-left: .75rem; }
-    nav form.logout button { background: transparent; border: 1px solid #d6f1ee; color: #fff;
-                             padding: .2rem .7rem; font-size: .85rem; font-weight: 500; }
-    nav form.logout button:hover { background: var(--brand-dark); }
-    .login { max-width: 24rem; margin: 3rem auto; }
-    .demo { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: .5rem;
-            padding: .7rem .9rem; margin-bottom: 1rem; }
-    .demo code { font-size: 1rem; font-weight: 600; color: var(--brand-dark); }
-    .demo small { display: block; color: var(--muted); margin-top: .3rem; }
-    main { max-width: 56rem; margin: 1.5rem auto; padding: 0 1rem; }
-    h1 { font-size: 1.5rem; margin: 0 0 1rem; }
-    h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: .6rem;
-            padding: 1rem 1.1rem; margin-bottom: 1.1rem; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; margin-bottom: 1.1rem; }
-    .stat { background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: .9rem 1rem; }
-    .stat b { display: block; font-size: 1.8rem; color: var(--brand-dark); }
-    .stat span { color: var(--muted); font-size: .9rem; }
-    .stat.alert b { color: var(--warn); }
-    table { border-collapse: collapse; width: 100%; }
-    th, td { text-align: left; padding: .5rem .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; font-size: .85rem; }
-    .table-wrap { overflow-x: auto; }
-    a { color: var(--brand-dark); }
-    .muted { color: var(--muted); }
-    .badge { display: inline-block; background: var(--warn-bg); color: var(--warn);
-             border-radius: 999px; padding: .05rem .55rem; font-size: .78rem; font-weight: 600; margin-right: .25rem; }
-    .field { margin-bottom: .8rem; }
-    label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
-    input, select { width: 100%; padding: .5rem .6rem; border: 1px solid #c5ced6; border-radius: .4rem; font: inherit; background: #fff; }
-    button, .btn { background: var(--brand); color: #fff; border: 0; border-radius: .4rem; padding: .55rem 1rem;
-                   font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
-    button:hover, .btn:hover { background: var(--brand-dark); }
-    .search { display: flex; gap: .5rem; margin-bottom: 1rem; }
-    .search input { flex: 1; }
-    .error { color: #b00020; font-size: .85rem; margin-top: .2rem; }
-    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+    :root { --green: #2f6f4e; --green-dark: #245a3f; --ochre: #e3a33b; --ochre-dark: #c98a22;
+            --ink: #26332c; --muted: #75817a; --line: #e3e8e4; --bg: #f3f5f1; --flag: #c2410c; --flag-bg: #fff1e6; }
+    body { font-family: "Nunito", -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink);
+           display: flex; flex-direction: column; min-height: 100vh; }
+    a { color: var(--green); }
+    a:hover { color: var(--green-dark); }
+    .navbar { background: #fff; box-shadow: 0 2px 4px rgba(38, 51, 44, .06); padding-top: .9rem; padding-bottom: .9rem; position: relative; z-index: 2; }
+    .navbar > .container { padding-left: 15px; padding-right: 15px; }
+    .navbar-brand { font-weight: 800; color: var(--ink) !important; display: flex; align-items: center; white-space: nowrap; }
+    .brand-mark { display: inline-flex; width: 32px; height: 32px; border-radius: 6px; background: var(--ochre); color: #fff;
+                  align-items: center; justify-content: center; font-weight: 800; font-size: 1.2rem; margin-right: .6rem; }
+    .nav-main .nav-link { color: var(--ink); font-weight: 600; padding: .4rem .8rem !important; border-bottom: 3px solid transparent; }
+    .nav-main .nav-link:hover { color: var(--green); }
+    .nav-main .nav-link.active { color: var(--green); border-bottom-color: var(--ochre); }
+    .who { color: var(--muted); font-weight: 600; margin: 0 .5rem 0 1rem; white-space: nowrap; }
+    .page-head { background: var(--green); color: #fff; padding: 1.8rem 0 4.4rem; }
+    .page-head h1 { font-weight: 800; font-size: 1.75rem; margin: 0; }
+    .page-head .sub { color: #cfe3d7; margin-top: .2rem; font-weight: 600; }
+    .page-head .back { color: #cfe3d7; font-weight: 700; display: inline-block; margin-bottom: .5rem; }
+    .page-head .back:hover { color: #fff; }
+    .page-body { margin-top: -2.8rem; flex: 1 0 auto; padding-bottom: 2.5rem; }
+    .card { border: 0; border-radius: 6px; box-shadow: 0 2px 6px rgba(38, 51, 44, .08); margin-bottom: 1.5rem; }
+    .card-header { background: #fff; border-bottom: 1px solid var(--line); font-weight: 800; padding: 1rem 1.25rem; }
+    .card-header .count { color: var(--muted); font-weight: 600; margin-left: .3rem; }
+    .stat { background: #fff; border-radius: 6px; box-shadow: 0 2px 6px rgba(38, 51, 44, .08); padding: 1.1rem 1.25rem;
+            border-left: 5px solid var(--green); margin-bottom: 1.5rem; }
+    .stat b { display: block; font-size: 2.1rem; font-weight: 800; line-height: 1.1; color: var(--green-dark); }
+    .stat span { color: var(--muted); font-weight: 600; }
+    .stat.ochre { border-left-color: var(--ochre); }
+    .stat.flagged { border-left-color: var(--flag); }
+    .stat.flagged b { color: var(--flag); }
+    .table { margin-bottom: 0; }
+    .table thead th { border-top: 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .76rem;
+                      text-transform: uppercase; letter-spacing: .05em; font-weight: 700; padding: .7rem 1.25rem; white-space: nowrap; }
+    .table td { border-top: 1px solid var(--line); padding: .8rem 1.25rem; vertical-align: middle; }
+    .table-hover tbody tr:hover { background: #f7faf8; }
+    .code-link { font-weight: 800; white-space: nowrap; }
+    .nowrap { white-space: nowrap; }
+    .flag { display: inline-block; background: var(--flag-bg); color: var(--flag); border-radius: 3px; padding: .15rem .5rem;
+            font-size: .78rem; font-weight: 700; margin-right: .25rem; white-space: nowrap; }
+    .empty { color: var(--muted); padding: 1.5rem 1.25rem; margin: 0; }
+    .field { margin-bottom: 1rem; }
+    .field label { font-weight: 700; font-size: .92rem; margin-bottom: .35rem; display: block; }
+    .field input, .field select { display: block; width: 100%; height: calc(1.5em + 1rem + 2px); padding: .5rem .75rem;
+                                  font-size: 1rem; color: var(--ink); background: #fff; border: 1px solid #ccd5cf; border-radius: 4px; }
+    .field input:focus, .field select:focus { outline: 0; border-color: var(--green); box-shadow: 0 0 0 .2rem rgba(47, 111, 78, .18); }
+    .field .error { color: var(--flag); font-size: .85rem; font-weight: 600; margin-top: .3rem; }
+    .btn { font-weight: 700; border-radius: 4px; }
+    .btn-green { background: var(--green); color: #fff; border: 0; border-bottom: 3px solid var(--green-dark); padding: .6rem 1.3rem; }
+    .btn-green:hover, .btn-green:focus { background: var(--green-dark); color: #fff; }
+    .btn-out { background: transparent; color: var(--ink); border: 2px solid var(--line); padding: .3rem .9rem; font-size: .9rem; white-space: nowrap; }
+    .btn-out:hover { border-color: var(--green); color: var(--green); }
+    .search .form-control { height: calc(1.5em + 1rem + 2px); border-color: #ccd5cf; border-radius: 4px 0 0 4px; }
+    .search .form-control:focus { border-color: var(--green); box-shadow: 0 0 0 .2rem rgba(47, 111, 78, .18); }
+    .search .btn-green { border-radius: 0 4px 4px 0; }
+    .note { color: var(--muted); font-size: .9rem; margin: .75rem 0 0; }
+    .facts { display: flex; flex-wrap: wrap; }
+    .facts div { padding: 1rem 1.5rem; border-right: 1px solid var(--line); }
+    .facts div:last-child { border-right: 0; }
+    .facts small { display: block; color: var(--muted); font-weight: 700; text-transform: uppercase; font-size: .72rem; letter-spacing: .05em; }
+    .facts b { font-size: 1.2rem; font-weight: 800; }
+    .login-wrap { flex: 1 0 auto; display: flex; }
+    .login-photo { flex: 1; background: var(--green) url("https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=1400&q=70&auto=format&fit=crop") center / cover;
+                   position: relative; }
+    .login-photo:after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+                         background: linear-gradient(160deg, rgba(36, 90, 63, .45), rgba(36, 90, 63, .92)); }
+    .login-photo .quote { position: absolute; left: 3rem; right: 3rem; bottom: 3rem; color: #fff; z-index: 1; }
+    .login-photo .quote h2 { font-weight: 800; font-size: 2.1rem; margin-bottom: .4rem; }
+    .login-photo .quote p { color: #d9ebe0; font-size: 1.1rem; margin: 0; }
+    .login-side { width: 460px; max-width: 100%; background: #fff; padding: 3.5rem 3rem; display: flex; flex-direction: column; justify-content: center; }
+    .login-side h1 { font-weight: 800; font-size: 1.6rem; margin-bottom: 1.5rem; }
+    .login-side .btn-green { width: 100%; padding: .75rem; font-size: 1.05rem; }
+    .demo { background: #fdf6e9; border-left: 4px solid var(--ochre); padding: .8rem 1rem; margin-bottom: 1.5rem; border-radius: 3px; }
+    .demo strong { display: block; margin-bottom: .2rem; }
+    .demo code { font-size: 1rem; font-weight: 700; color: var(--green-dark); background: transparent; padding: 0; }
+    .demo small { display: block; color: var(--muted); margin-top: .35rem; }
+    .login-error { background: var(--flag-bg); color: var(--flag); font-weight: 700; padding: .6rem .9rem; border-radius: 3px; margin-bottom: 1rem; }
+    footer { background: #1f2a24; color: #a7b5ad; padding: 1.2rem 0; font-size: .9rem; }
+    footer a { color: #fff; }
+    footer a:hover { color: var(--ochre); }
+    @media (max-width: 767.98px) {
+      .login-photo { display: none; }
+      .login-side { width: 100%; padding: 2.5rem 1.5rem; }
+      .facts div { border-right: 0; padding: .6rem 1.25rem; }
+      .table thead th, .table td { padding-left: .9rem; padding-right: .9rem; }
+      .nav-main .nav-link { padding: .4rem .5rem !important; }
+    }
+    @media (max-width: 575.98px) {
+      .brand-mark { margin-right: .45rem; }
+      .nav-main .nav-link { padding: .4rem .35rem !important; }
+      .btn-out { padding: .25rem .55rem; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="bar">
+  <nav class="navbar navbar-expand navbar-light">
+    <div class="container">
       {# Change the clinic name here, in one place. #}
-      <a class="brand" href="{% url 'dashboard' %}">+ Community Clinic Register</a>
+      <a class="navbar-brand" href="{% url 'dashboard' %}"><span class="brand-mark">+</span><span class="d-none d-sm-inline">Community Clinic Register</span><span class="d-sm-none">Clinic</span></a>
       {% if user.is_authenticated %}
-      <nav>
-        <a href="{% url 'dashboard' %}">Dashboard</a>
-        <a href="{% url 'patient_list' %}">Patients</a>
-        <span class="who">{{ user.get_username }}</span>
-        <form class="logout" method="post" action="{% url 'logout' %}">
-          {% csrf_token %}
-          <button type="submit">Log out</button>
-        </form>
-      </nav>
+      {% with name=request.resolver_match.url_name %}
+      <ul class="navbar-nav nav-main ml-auto align-items-center">
+        <li class="nav-item"><a class="nav-link{% if name == 'dashboard' %} active{% endif %}" href="{% url 'dashboard' %}">Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link{% if name == 'patient_list' or name == 'patient_detail' %} active{% endif %}" href="{% url 'patient_list' %}">Patients</a></li>
+        <li class="nav-item d-none d-md-block"><span class="who">{{ user.get_username }}</span></li>
+        <li class="nav-item">
+          <form method="post" action="{% url 'logout' %}" class="mb-0 ml-1">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-out">Log out</button>
+          </form>
+        </li>
+      </ul>
+      {% endwith %}
       {% endif %}
     </div>
-  </header>
-  <main>{% block content %}{% endblock %}</main>
+  </nav>
+  {% block body %}
+  <div class="page-head">
+    <div class="container">{% block head %}{% endblock %}</div>
+  </div>
+  <div class="page-body">
+    <div class="container">{% block content %}{% endblock %}</div>
+  </div>
+  {% endblock %}
+  <footer>
+    <div class="container d-flex justify-content-between">
+      <span>Community Clinic Register</span>
+      <a href="{% url 'health' %}">System status</a>
+    </div>
+  </footer>
 </body>
 </html>

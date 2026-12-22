@@ -1,51 +1,57 @@
 {% extends "visits/base.html" %}
 {% block title %}Dashboard - Clinic Register{% endblock %}
-{% block content %}
+{% block head %}
 <h1>Dashboard</h1>
-
-<div class="stats">
-  <div class="stat"><b>{{ patient_count }}</b><span>Registered patients</span></div>
-  <div class="stat"><b>{{ visits_today }}</b><span>Visits today</span></div>
-  <div class="stat {% if attention_count %}alert{% endif %}"><b>{{ attention_count }}</b><span>Visits needing attention (7 days)</span></div>
+<div class="sub">{% now "l j F Y" %}</div>
+{% endblock %}
+{% block content %}
+<div class="row">
+  <div class="col-md-4"><div class="stat"><b>{{ patient_count }}</b><span>Registered patients</span></div></div>
+  <div class="col-md-4"><div class="stat ochre"><b>{{ visits_today }}</b><span>Visits today</span></div></div>
+  <div class="col-md-4"><div class="stat{% if attention_count %} flagged{% endif %}"><b>{{ attention_count }}</b><span>Visits needing attention (7 days)</span></div></div>
 </div>
 
 <div class="card">
-  <h2>Needs attention</h2>
+  <div class="card-header">Needs attention</div>
   {% if attention_visits %}
-  <div class="table-wrap"><table>
-    <tr><th>Patient</th><th>When</th><th>Reason</th><th>Flags</th></tr>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Patient</th><th>When</th><th>Reason</th><th>Flags</th></tr></thead>
+    <tbody>
     {% for v in attention_visits %}
     <tr>
-      <td><a href="{% url 'patient_detail' v.patient.pk %}">{{ v.patient.code }}</a></td>
-      <td>{{ v.visited_at|date:"Y-m-d H:i" }}</td>
+      <td><a class="code-link" href="{% url 'patient_detail' v.patient.pk %}">{{ v.patient.code }}</a></td>
+      <td class="nowrap">{{ v.visited_at|date:"Y-m-d H:i" }}</td>
       <td>{{ v.reason }}</td>
       <td>
-        {% if v.has_fever %}<span class="badge">Fever {{ v.temperature_c }}°C</span>{% endif %}
-        {% if v.has_high_bp %}<span class="badge">High BP {{ v.systolic|default:"?" }}/{{ v.diastolic|default:"?" }}</span>{% endif %}
+        {% if v.has_fever %}<span class="flag">Fever {{ v.temperature_c }}°C</span>{% endif %}
+        {% if v.has_high_bp %}<span class="flag">High BP {{ v.systolic|default:"?" }}/{{ v.diastolic|default:"?" }}</span>{% endif %}
       </td>
     </tr>
     {% endfor %}
+    </tbody>
   </table></div>
   {% else %}
-  <p class="muted">Nothing flagged in the last 7 days.</p>
+  <p class="empty">Nothing flagged in the last 7 days.</p>
   {% endif %}
 </div>
 
 <div class="card">
-  <h2>Recent visits</h2>
+  <div class="card-header">Recent visits</div>
   {% if recent_visits %}
-  <div class="table-wrap"><table>
-    <tr><th>Patient</th><th>When</th><th>Reason</th></tr>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Patient</th><th>When</th><th>Reason</th></tr></thead>
+    <tbody>
     {% for v in recent_visits %}
     <tr>
-      <td><a href="{% url 'patient_detail' v.patient.pk %}">{{ v.patient.code }}</a></td>
-      <td>{{ v.visited_at|date:"Y-m-d H:i" }}</td>
+      <td><a class="code-link" href="{% url 'patient_detail' v.patient.pk %}">{{ v.patient.code }}</a></td>
+      <td class="nowrap">{{ v.visited_at|date:"Y-m-d H:i" }}</td>
       <td>{{ v.reason }}</td>
     </tr>
     {% endfor %}
+    </tbody>
   </table></div>
   {% else %}
-  <p class="muted">No visits logged yet. <a href="{% url 'patient_list' %}">Register a patient</a> to get started.</p>
+  <p class="empty">No visits logged yet. <a href="{% url 'patient_list' %}">Register a patient</a> to get started.</p>
   {% endif %}
 </div>
 {% endblock %}
